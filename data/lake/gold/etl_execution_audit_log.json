@@ -1,0 +1,24 @@
+{
+  "execution_timestamp": "2026-11-26 23:04:25",
+  "duration_seconds": 0.475,
+  "status": "SUCCESS",
+  "data_quality_metrics": {
+    "raw_rows": 1000,
+    "quarantined_rows": 0,
+    "duplicates_removed": 0,
+    "null_delay_reason_imputed": 263,
+    "clean_rows": 1000
+  },
+  "gold_star_schema_row_counts": {
+    "DimDate": 366,
+    "DimTimeOfDay": 1440,
+    "DimTruck": 10,
+    "DimRoute": 10,
+    "DimCargo": 4,
+    "DimHub": 15,
+    "FactShipmentDelivery": 1000,
+    "FactHubDwellTime": 1000,
+    "FactFleetUtilization": 1000
+  },
+  "reconciliation_passed": true
+}

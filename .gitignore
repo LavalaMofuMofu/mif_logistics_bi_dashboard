@@ -1,0 +1,22 @@
+# Node & presentation artifacts
+node_modules/
+package.json
+package-lock.json
+generate_ppt.js
+*.pptx
+
+# Large raw backups & internal notes
+raw/
+docs/
+documentation/
+metadata/
+KONTEKS_PROYEK_MIF_LOGISTICS.md
+MEMORI_UAS_MIF_LOGISTICS.md
+
+# Python caches & virtual envs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db

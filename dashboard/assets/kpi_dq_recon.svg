@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <linearGradient id="db" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="60%" stop-color="#4285F4"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="dt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#BFDBFE"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#1E3A8A" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <g filter="url(#sh)">
+    <path d="M18 54 V70 A28 10 0 0 0 74 70 V54 Z" fill="url(#db)"/>
+    <ellipse cx="46" cy="54" rx="28" ry="10" fill="url(#dt)"/>
+    <path d="M18 36 V52 A28 10 0 0 0 74 52 V36 Z" fill="url(#db)"/>
+    <ellipse cx="46" cy="36" rx="28" ry="10" fill="url(#dt)"/>
+    <path d="M18 20 V34 A28 10 0 0 0 74 34 V20 Z" fill="url(#db)"/>
+    <ellipse cx="46" cy="20" rx="28" ry="10" fill="url(#dt)"/>
+    <circle cx="72" cy="68" r="16" fill="#34A853" stroke="#FFFFFF" stroke-width="3"/>
+    <path d="M65 68 L70 73 L79 63" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -1,0 +1,23 @@
+2026-11-26 23:04:25 | INFO     | === STARTING PT. MIF LOGISTICS MEDALLION ETL PIPELINE ===
+2026-11-26 23:04:25 | INFO     | STAGE 1 (EXTRACT): Reading source CSV files from raw/ directory.
+2026-11-26 23:04:26 | INFO     | Extracted smart_logistics_enriched_dataset.csv: 1000 rows, 20 columns -> Bronze archived.
+2026-11-26 23:04:26 | INFO     | Extracted external_indonesia_route_reference.csv: 10 rows, 7 columns -> Bronze archived.
+2026-11-26 23:04:26 | INFO     | Extracted external_cargo_commodity_reference.csv: 4 rows, 9 columns -> Bronze archived.
+2026-11-26 23:04:26 | INFO     | STAGE 2 (TRANSFORM): Applying cleansing, validation, standardization, and SLA rules.
+2026-11-26 23:04:26 | INFO     | Boundary & referential validation passed: 0 invalid rows quarantined.
+2026-11-26 23:04:26 | INFO     | Deduplication check passed: 0 duplicate records found.
+2026-11-26 23:04:26 | WARNING  | Imputed 263 NULL values in Logistics_Delay_Reason ('None' for On-Time, 'Unknown' for Delayed).
+2026-11-26 23:04:26 | INFO     | Saved cleaned dataset to Silver Zone: staging_delivery_clean.parquet (1000 rows).
+2026-11-26 23:04:26 | INFO     | STAGE 3 (LOAD TO GOLD): Constructing 9-Table Kimball Multi-Fact Star Schema.
+2026-11-26 23:04:26 | INFO     | Saved dimension DimDate.parquet: 366 rows.
+2026-11-26 23:04:26 | INFO     | Saved dimension DimTimeOfDay.parquet: 1440 rows.
+2026-11-26 23:04:26 | INFO     | Saved dimension DimTruck.parquet: 10 rows.
+2026-11-26 23:04:26 | INFO     | Saved dimension DimRoute.parquet: 10 rows.
+2026-11-26 23:04:26 | INFO     | Saved dimension DimCargo.parquet: 4 rows.
+2026-11-26 23:04:26 | INFO     | Saved dimension DimHub.parquet: 15 rows.
+2026-11-26 23:04:26 | INFO     | Saved fact table FactShipmentDelivery.parquet: 1000 rows.
+2026-11-26 23:04:26 | INFO     | Saved fact table FactHubDwellTime.parquet: 1000 rows.
+2026-11-26 23:04:26 | INFO     | Saved fact table FactFleetUtilization.parquet: 1000 rows.
+2026-11-26 23:04:26 | INFO     | Row Count Reconciliation Passed: True
+2026-11-26 23:04:26 | INFO     | Audit summary written to: C:\Users\Lenovo\.gemini\antigravity\scratch\Smart_Logistics_Data_Lake\data\lake\gold\etl_execution_audit_log.json
+2026-11-26 23:04:26 | INFO     | === ETL PIPELINE COMPLETED IN 0.475 SECONDS ===
