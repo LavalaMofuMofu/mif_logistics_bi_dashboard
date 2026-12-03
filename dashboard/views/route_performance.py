@@ -10,6 +10,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from utils.data_loader import render_filter_status_banner
 from utils.theme import (
     GOOGLE_BLUE,
     GOOGLE_GREEN,
@@ -29,8 +30,10 @@ def render_route_performance(df: pd.DataFrame) -> None:
         variant="route",
     )
 
+    render_filter_status_banner(df, page_key="route")
+
     if df.empty:
-        st.warning("Tidak ada data pengiriman untuk filter terpilih. Silakan klik 'Atur Ulang Filter'.")
+        st.warning("Tidak ada data pengiriman untuk filter terpilih. Silakan klik 'Hapus Filter' atau 'Atur Ulang Filter'.")
         return
 
     avg_planned = df["Planned_Duration_Hours"].mean()
@@ -113,50 +116,78 @@ def render_route_performance(df: pd.DataFrame) -> None:
             )
             fig_bar.update_layout(barmode="group", bargap=0.22)
             apply_plotly_theme(fig_bar, height=340)
-            fig_bar.update_yaxes(title_text="Durasi (Jam)")
+            fig_bar.update_xaxes(automargin=True)
+            fig_bar.update_yaxes(title_text="Durasi (Jam)", automargin=True)
             st.plotly_chart(fig_bar, use_container_width=True)
 
     with col_right:
         with st.container(border=True):
             st.markdown('<div class="card-title">Distribusi Faktor Keterlambatan</div>', unsafe_allow_html=True)
-            st.markdown('<div class="card-subtitle">Proporsi penyebab keterlambatan pada perjalanan armada</div>', unsafe_allow_html=True)
+            st.markdown('<div class="card-subtitle">Proporsi penyebab khusus pada perjalanan berstatus terlambat</div>', unsafe_allow_html=True)
 
-            reason_map = {
-                "Weather": "Cuaca Ekstrem",
-                "Traffic": "Kemacetan",
-                "Mechanical Failure": "Kerusakan Mekanis",
-                "None": "Tepat Waktu",
-                "Unknown": "Lainnya",
-            }
-            reason_df = (
-                df["Logistics_Delay_Reason"]
-                .map(reason_map)
-                .fillna(df["Logistics_Delay_Reason"])
-                .value_counts()
-                .reset_index()
-            )
-            reason_df.columns = ["Alasan", "Jumlah"]
-            reason_colors = {
-                "Cuaca Ekstrem": GOOGLE_BLUE,
-                "Kemacetan": GOOGLE_YELLOW,
-                "Kerusakan Mekanis": GOOGLE_RED,
-                "Tepat Waktu": GOOGLE_GREEN,
-                "Lainnya": "#9CA3AF",
-            }
-            fig_reason = px.pie(
-                reason_df,
-                names="Alasan",
-                values="Jumlah",
-                hole=0.6,
-                color="Alasan",
-                color_discrete_map=reason_colors,
-            )
-            fig_reason.update_traces(
-                textinfo="percent+label",
-                hovertemplate="<b>%{label}</b><br>Jumlah: %{value}<br>Porsi: %{percent}<extra></extra>",
-            )
-            apply_plotly_theme(fig_reason, height=340)
-            st.plotly_chart(fig_reason, use_container_width=True)
+            delayed_only = df[df["Is_Delayed_Flag"] == 1]
+            if delayed_only.empty:
+                st.info("Seluruh perjalanan pada filter aktif berstatus Tepat Waktu sehingga tidak terdapat faktor keterlambatan.")
+            else:
+                reason_map = {
+                    "Weather": "Cuaca Ekstrem",
+                    "Traffic": "Kemacetan",
+                    "Mechanical Failure": "Kerusakan Mekanis",
+                    "None": "Tidak Tercatat",
+                    "Unknown": "Lainnya",
+                }
+                reason_df = (
+                    delayed_only["Logistics_Delay_Reason"]
+                    .map(reason_map)
+                    .fillna(delayed_only["Logistics_Delay_Reason"])
+                    .value_counts()
+                    .reset_index()
+                )
+                reason_df.columns = ["Alasan", "Jumlah"]
+                reason_colors = {
+                    "Cuaca Ekstrem": GOOGLE_BLUE,
+                    "Kemacetan": GOOGLE_YELLOW,
+                    "Kerusakan Mekanis": GOOGLE_RED,
+                    "Lainnya": "#9CA3AF",
+                    "Tidak Tercatat": "#CBD5E1",
+                }
+                fig_reason = px.pie(
+                    reason_df,
+                    names="Alasan",
+                    values="Jumlah",
+                    hole=0.60,
+                    color="Alasan",
+                    color_discrete_map=reason_colors,
+                )
+                fig_reason.update_traces(
+                    textposition="inside",
+                    textinfo="percent",
+                    insidetextorientation="horizontal",
+                    textfont=dict(color="#FFFFFF", size=12, family="Inter, Segoe UI, sans-serif"),
+                    hovertemplate="<b>%{label}</b><br>Jumlah Trip: %{value:,}<br>Proporsi: %{percent}<extra></extra>",
+                )
+                apply_plotly_theme(fig_reason, height=340)
+                fig_reason.update_layout(
+                    margin=dict(l=8, r=8, t=10, b=52),
+                    legend=dict(
+                        orientation="h",
+                        yanchor="top",
+                        y=-0.06,
+                        xanchor="center",
+                        x=0.5,
+                        font=dict(size=11),
+                    ),
+                    annotations=[
+                        dict(
+                            text=f"<b>{len(delayed_only):,}</b><br><span style='font-size:11px;color:#6B7280'>Terlambat</span>",
+                            x=0.5,
+                            y=0.5,
+                            font=dict(size=18, color="#111827", family="Inter, Segoe UI, sans-serif"),
+                            showarrow=False,
+                        )
+                    ],
+                )
+                st.plotly_chart(fig_reason, use_container_width=True)
 
     st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
 
@@ -220,6 +251,15 @@ def render_route_performance(df: pd.DataFrame) -> None:
         summary_tbl[["Avg_Planned_Hrs", "Avg_Actual_Hrs", "Avg_Delay_Min"]] = summary_tbl[
             ["Avg_Planned_Hrs", "Avg_Actual_Hrs", "Avg_Delay_Min"]
         ].round(2)
+        route_cat_map = {
+            "Interprovincial Central": "Antarprovinsi Tengah",
+            "Intercity Express": "Ekspres Antarkota",
+            "Trans-Java Mainline": "Utama Trans Jawa",
+            "Inter-Island Gateway": "Gerbang Antarpulau",
+            "Trans-Java Cross Island": "Lintas Pulau Trans Jawa",
+            "Regional Connector": "Penghubung Regional",
+        }
+        summary_tbl["Route_Category"] = summary_tbl["Route_Category"].map(route_cat_map).fillna(summary_tbl["Route_Category"])
         summary_tbl = summary_tbl.rename(
             columns={
                 "Corridor_Code": "Kode Koridor",
@@ -251,8 +291,8 @@ def render_route_performance(df: pd.DataFrame) -> None:
             "- **Rasio Pengalihan Rute:** Persentase perjalanan yang terpaksa keluar dari jalan tol menuju jalur arteri alternatif (*detour*).\n"
             "- **Total Pengiriman Terlambat:** Jumlah perjalanan yang tiba melewati batas estimasi waktu tiba.\n\n"
             "**2. Penjelasan Visualisasi pada Modul Ini:**\n"
-            "- **Perbandingan Durasi Rencana vs Aktual per Koridor (Grafik Batang Berkelompok):** Batang abu abu menunjukkan durasi rencana dan batang biru menunjukkan durasi aktual; semakin jauh selisihnya, semakin tinggi deviasi waktu tempuh koridor tersebut.\n"
-            "- **Distribusi Faktor Keterlambatan (Grafik Donat):** Memetakan proporsi penyebab keterlambatan (*Cuaca Ekstrem*, *Kemacetan*, *Kerusakan Mekanis*, dan *Tepat Waktu*).\n"
+            "- **Perbandingan Durasi Rencana vs Aktual per Koridor (Grafik Batang Berkelompok):** Batang abu abu menunjukkan durasi rencana dan batang biru menunjukkan durasi aktual. Semakin jauh selisihnya, semakin tinggi deviasi waktu tempuh koridor tersebut.\n"
+            "- **Distribusi Faktor Keterlambatan (Grafik Donat):** Memetakan proporsi penyebab khusus pada perjalanan yang mengalami keterlambatan (*Cuaca Ekstrem*, *Kemacetan*, *Kerusakan Mekanis*, dan *Lainnya*).\n"
             "- **Dampak Kondisi Jalur terhadap Keterlambatan (Grafik Batang):** Membandingkan rata rata menit keterlambatan pada jalur tol lancar, lalu lintas padat, dan rute pengalihan arteri (*detour*).\n"
             "- **Tabel Ringkasan Kinerja Koridor:** Merangkum statistik tiap rute lengkap dengan fitur pengurutan dan tombol unduh berkas CSV."
         )

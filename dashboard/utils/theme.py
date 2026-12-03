@@ -184,25 +184,25 @@ def inject_bento_css() -> None:
             overflow: hidden;
             display: flex;
             align-items: center;
-            border-radius: 22px;
-            padding: 2.25rem 2.6rem;
-            min-height: 196px;
-            margin-top: 0.25rem;
-            margin-bottom: 1.5rem;
+            border-radius: 20px;
+            padding: 1.45rem 2.1rem;
+            min-height: 148px;
+            margin-top: 0.15rem;
+            margin-bottom: 1.1rem;
             color: #FFFFFF;
             background-size: cover;
             background-position: right center;
             background-repeat: no-repeat;
-            box-shadow: 0 14px 32px rgba(66, 133, 244, 0.22);
+            box-shadow: 0 12px 28px rgba(66, 133, 244, 0.20);
         }}
         .hero-banner-content {{
             position: relative;
             z-index: 2;
-            max-width: 60%;
+            max-width: 64%;
         }}
         .hero-banner-pill {{
             display: inline-block;
-            font-size: 0.76rem;
+            font-size: 0.72rem;
             font-weight: 600;
             letter-spacing: 0.04em;
             text-transform: uppercase;
@@ -211,12 +211,12 @@ def inject_bento_css() -> None:
             -webkit-backdrop-filter: blur(8px);
             border: 1px solid rgba(255, 255, 255, 0.30);
             color: #FFFFFF;
-            padding: 0.32rem 0.9rem;
+            padding: 0.26rem 0.8rem;
             border-radius: 999px;
-            margin-bottom: 0.75rem;
+            margin-bottom: 0.55rem;
         }}
         .hero-banner-title {{
-            font-size: 2.1rem;
+            font-size: clamp(1.45rem, 2.0vw, 1.95rem);
             font-weight: 700;
             color: #FFFFFF;
             margin: 0;
@@ -225,11 +225,65 @@ def inject_bento_css() -> None:
             text-shadow: 0 2px 10px rgba(17, 24, 39, 0.16);
         }}
         .hero-banner-sub {{
-            font-size: 0.96rem;
+            font-size: clamp(0.84rem, 1.0vw, 0.94rem);
             color: rgba(255, 255, 255, 0.93);
-            margin-top: 0.5rem;
-            line-height: 1.48;
+            margin-top: 0.4rem;
+            line-height: 1.44;
             text-shadow: 0 1px 6px rgba(17, 24, 39, 0.14);
+        }}
+        .active-filter-bar {{
+            background: #EFF6FF;
+            border: 1px solid #BFDBFE;
+            border-radius: 12px;
+            padding: 0.42rem 0.85rem;
+            min-height: 42px;
+            margin: 0;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            font-size: 0.80rem;
+            color: #1E3A8A;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.active-filter-bar) {{
+            align-items: center !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.active-filter-bar) div[data-testid="stMarkdownContainer"] {{
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.active-filter-bar) button {{
+            min-height: 42px !important;
+            height: 42px !important;
+            border-radius: 12px !important;
+            margin: 0 !important;
+        }}
+        .active-filter-label {{
+            font-weight: 700;
+            margin-right: 0.15rem;
+            white-space: nowrap;
+        }}
+        .active-filter-chip {{
+            background: #FFFFFF;
+            border: 1px solid #93C5FD;
+            color: #1D4ED8;
+            border-radius: 999px;
+            padding: 0.16rem 0.65rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }}
+        .small-sample-alert {{
+            background: #FEF7E0;
+            border: 1px solid #FDE293;
+            border-left: 4px solid {GOOGLE_YELLOW};
+            border-radius: 12px;
+            padding: 0.62rem 0.95rem;
+            margin-bottom: 0.9rem;
+            font-size: 0.81rem;
+            color: #7A4B00;
+            line-height: 1.42;
         }}
         .user-pill {{
             display: flex;
@@ -265,20 +319,21 @@ def inject_bento_css() -> None:
             color: {TEXT_MUTED};
         }}
 
-        /* Bento KPI Cards */
+        /* Bento KPI Cards (Responsive & Overflow-Safe across Laptop & Desktop Screens) */
         .kpi-card {{
             background-color: {CARD_BG};
             border: 1px solid {BORDER_SUBTLE};
             border-radius: 18px;
-            padding: 1.15rem 1.25rem;
+            padding: 1.0rem 1.1rem;
             box-shadow: 0 4px 14px rgba(17, 24, 39, 0.03);
             transition: transform 0.15s ease, box-shadow 0.15s ease;
-            height: 164px;
-            min-height: 164px;
+            min-height: 158px;
+            height: 100%;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             box-sizing: border-box;
+            overflow: hidden;
         }}
         .kpi-card:hover {{
             transform: translateY(-2px);
@@ -295,21 +350,23 @@ def inject_bento_css() -> None:
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 0.85rem;
+            gap: 0.45rem;
+            margin-bottom: 0.65rem;
         }}
         .kpi-icon-box {{
-            width: 46px;
-            height: 46px;
-            border-radius: 13px;
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 5px;
-            font-size: 1.15rem;
+            font-size: 1.1rem;
             background-color: #F4F6FA;
             border: 1px solid rgba(229, 231, 235, 0.7);
             color: {TEXT_DARK};
             box-sizing: border-box;
+            flex-shrink: 0;
         }}
         .kpi-card-featured .kpi-icon-box {{
             background-color: rgba(255, 255, 255, 0.22);
@@ -325,10 +382,15 @@ def inject_bento_css() -> None:
         }}
 
         .kpi-badge {{
-            font-size: 0.75rem;
+            font-size: clamp(0.67rem, 0.75vw, 0.74rem);
             font-weight: 600;
-            padding: 0.22rem 0.6rem;
+            padding: 0.2rem 0.55rem;
             border-radius: 999px;
+            text-align: right;
+            max-width: 68%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }}
         .badge-green {{ background-color: #E6F4EA; color: {GOOGLE_GREEN}; }}
         .badge-yellow {{ background-color: #FEF7E0; color: #B06000; }}
@@ -337,42 +399,47 @@ def inject_bento_css() -> None:
         .badge-glass {{ background-color: rgba(255, 255, 255, 0.22); color: #FFFFFF; }}
 
         .kpi-label {{
-            font-size: 0.85rem;
+            font-size: clamp(0.76rem, 0.85vw, 0.84rem);
             font-weight: 500;
             color: {TEXT_MUTED};
-            margin-bottom: 0.25rem;
+            margin-bottom: 0.22rem;
+            line-height: 1.25;
         }}
         .kpi-card-featured .kpi-label {{
-            color: rgba(255, 255, 255, 0.88);
+            color: rgba(255, 255, 255, 0.90);
         }}
 
         .kpi-value-row {{
             display: flex;
-            align-items: baseline;
-            gap: 0.55rem;
-            flex-wrap: nowrap;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.18rem;
+            min-width: 0;
         }}
         .kpi-value {{
-            font-size: 1.75rem;
+            font-size: clamp(1.18rem, 1.55vw, 1.65rem);
             font-weight: 700;
             color: {TEXT_DARK};
-            line-height: 1.15;
+            line-height: 1.18;
             letter-spacing: -0.02em;
-            white-space: nowrap;
+            max-width: 100%;
+            word-break: break-word;
+            overflow-wrap: anywhere;
         }}
         .kpi-card-featured .kpi-value {{
             color: #FFFFFF;
         }}
         .kpi-subtext {{
-            font-size: 0.74rem;
+            font-size: 0.72rem;
             color: {TEXT_MUTED};
             line-height: 1.25;
+            max-width: 100%;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }}
         .kpi-card-featured .kpi-subtext {{
-            color: rgba(255, 255, 255, 0.82);
+            color: rgba(255, 255, 255, 0.85);
         }}
 
         /* Chart Card Container */

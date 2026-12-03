@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
+from utils.data_loader import render_filter_status_banner
 from utils.theme import (
     GOOGLE_BLUE,
     GOOGLE_GREEN,
@@ -28,8 +30,10 @@ def render_fleet_risk(df: pd.DataFrame) -> None:
         variant="fleet",
     )
 
+    render_filter_status_banner(df, page_key="fleet")
+
     if df.empty:
-        st.warning("Tidak ada data armada untuk filter terpilih. Silakan klik 'Atur Ulang Filter'.")
+        st.warning("Tidak ada data armada untuk filter terpilih. Silakan klik 'Hapus Filter' atau 'Atur Ulang Filter'.")
         return
 
     avg_util = df["Asset_Utilization_Percentage"].mean()
@@ -57,9 +61,9 @@ def render_fleet_risk(df: pd.DataFrame) -> None:
         )
     with c3:
         render_kpi_card(
-            label="Perjalanan Muatan Tinggi (>=90%)",
+            label="Trip Utilisasi Kritis (>=90%)",
             value=f"{high_load_trips:,}",
-            badge_text="Muatan Tinggi",
+            badge_text="Utilisasi Kritis",
             badge_tone="yellow",
             icon="kpi_high_load",
         )
@@ -118,13 +122,11 @@ def render_fleet_risk(df: pd.DataFrame) -> None:
                     "Rendah": GOOGLE_BLUE,
                     "Minimal": GOOGLE_GREEN,
                 },
-                hover_data={"Truck_Type": True, "Avg_Util": ":.1f", "Total_Trips": True},
+                custom_data=["Truck_Type", "Avg_Util", "Total_Trips", "Tingkat_Risiko"],
                 labels={
                     "Asset_ID": "Unit Truk",
                     "Mech_Issues": "Jumlah Insiden Mekanis",
                     "Tingkat_Risiko": "Risiko Muatan",
-                    "Avg_Util": "Rata Utilisasi (%)",
-                    "Total_Trips": "Total Trip",
                 },
             )
             fig_bar_risk.update_traces(
@@ -133,30 +135,101 @@ def render_fleet_risk(df: pd.DataFrame) -> None:
                 insidetextanchor="middle",
                 textangle=0,
                 textfont=dict(color="#FFFFFF", size=11, family="Inter, Segoe UI, sans-serif"),
+                hovertemplate=(
+                    "<b>%{y}</b> (%{customdata[0]})<br>"
+                    "Risiko Muatan: <b>%{customdata[3]}</b><br>"
+                    "Insiden Mekanis: <b>%{x:,} kali</b><br>"
+                    "Total Trip: %{customdata[2]:,} perjalanan<br>"
+                    "Rata Rata Utilisasi: %{customdata[1]:.1f}%<extra></extra>"
+                ),
             )
             apply_plotly_theme(fig_bar_risk, height=350)
-            fig_bar_risk.update_yaxes(title_text="")
+            fig_bar_risk.update_yaxes(title_text="", automargin=True)
+            fig_bar_risk.update_xaxes(title_text="Jumlah Insiden Mekanis")
             st.plotly_chart(fig_bar_risk, use_container_width=True)
 
     with col_tree:
         with st.container(border=True):
             st.markdown('<div class="card-title">Komposisi Komoditas dan Kelas Beban Muatan</div>', unsafe_allow_html=True)
-            st.markdown('<div class="card-subtitle">Distribusi pengiriman berdasarkan kategori kargo</div>', unsafe_allow_html=True)
+            st.markdown('<div class="card-subtitle">Distribusi perjalanan menurut kategori kargo, kelas muatan, dan rata rata utilisasi</div>', unsafe_allow_html=True)
 
+            weight_map = {
+                "Heavy Load": "Muatan Berat",
+                "Medium-Heavy Load": "Muatan Sedang Berat",
+                "Medium Load": "Muatan Sedang",
+                "Light-Volumetric Load": "Muatan Ringan",
+            }
+            cargo_df = df.copy()
+            cargo_df["Kelas_Muatan_ID"] = cargo_df["Load_Weight_Class"].map(weight_map).fillna(cargo_df["Load_Weight_Class"])
             cargo_agg = (
-                df.groupby(["Cargo_Category", "Load_Weight_Class"], as_index=False)
+                cargo_df.groupby(["Cargo_Category", "Kelas_Muatan_ID"], as_index=False)
                 .agg(Trips=("Delivery_Count", "sum"), Avg_Util=("Asset_Utilization_Percentage", "mean"))
+                .sort_values("Trips", ascending=False)
             )
-            fig_tree = px.treemap(
-                cargo_agg,
-                path=["Cargo_Category", "Load_Weight_Class"],
-                values="Trips",
-                color="Avg_Util",
-                color_continuous_scale=[GOOGLE_GREEN, GOOGLE_YELLOW, GOOGLE_RED],
-                labels={"Avg_Util": "Utilisasi (%)"},
+            total_cargo_trips = max(1, int(cargo_agg["Trips"].sum()))
+            cargo_agg["Pct"] = (cargo_agg["Trips"] / total_cargo_trips * 100.0).round(1)
+
+            short_cat_map = {
+                "Material Konstruksi & Mesin Berat": "Material Konstruksi<br>& Mesin Berat",
+                "Tekstil, Garmen & Paket Ekspedisi": "Tekstil, Garmen &<br>Paket Ekspedisi",
+                "Suku Cadang Otomotif & Elektronik": "Suku Cadang Otomotif<br>& Elektronik",
+                "Barang Konsumsi / Retail FMCG": "Barang Konsumsi /<br>Retail FMCG",
+            }
+            cargo_agg["Label_Display"] = cargo_agg["Cargo_Category"].map(short_cat_map).fillna(cargo_agg["Cargo_Category"])
+
+            st.markdown(
+                """
+                <style>
+                .treemaplayer g.slice:first-child path.surface {
+                    stroke: none !important;
+                    stroke-width: 0 !important;
+                    fill: transparent !important;
+                }
+                </style>
+                """,
+                unsafe_allow_html=True,
             )
-            apply_plotly_theme(fig_tree, height=340)
-            fig_tree.update_layout(margin=dict(l=6, r=6, t=12, b=6))
+
+            fig_tree = go.Figure(
+                go.Treemap(
+                    labels=cargo_agg["Label_Display"],
+                    parents=[""] * len(cargo_agg),
+                    values=cargo_agg["Trips"],
+                    customdata=cargo_agg[["Cargo_Category", "Kelas_Muatan_ID", "Avg_Util", "Pct"]].values,
+                    root=dict(color="rgba(255,255,255,0)"),
+                    pathbar=dict(visible=False),
+                    tiling=dict(pad=0),
+                    marker=dict(
+                        colors=cargo_agg["Avg_Util"],
+                        colorscale=[[0.0, "#81C995"], [0.5, "#FDD663"], [1.0, "#F28B82"]],
+                        colorbar=dict(title="Utilisasi (%)", thickness=12, len=0.86),
+                        pad=dict(t=0, l=0, r=0, b=0),
+                        line=dict(width=3, color="#FFFFFF"),
+                        cornerradius=10,
+                    ),
+                    texttemplate=(
+                        "<b>%{label}</b><br>"
+                        "<span style='font-size:13px;'>%{customdata[1]}</span><br><br>"
+                        "<b style='font-size:16px;'>%{value:,} trip</b> (%{customdata[3]:.1f}%)<br>"
+                        "Utilisasi: %{customdata[2]:.1f}%"
+                    ),
+                    textposition="middle center",
+                    textfont=dict(size=14, color="#111827", family="Inter, Segoe UI, sans-serif"),
+                    insidetextfont=dict(size=14, color="#111827", family="Inter, Segoe UI, sans-serif"),
+                    hovertemplate=(
+                        "<b>%{customdata[0]}</b><br>"
+                        "Kelas Beban: <b>%{customdata[1]}</b><br>"
+                        "Total Perjalanan: <b>%{value:,} trip</b> (%{customdata[3]:.1f}%)<br>"
+                        "Rata Rata Utilisasi: <b>%{customdata[2]:.1f}%</b><extra></extra>"
+                    ),
+                )
+            )
+            apply_plotly_theme(fig_tree, height=355)
+            fig_tree.update_layout(
+                margin=dict(l=0, r=4, t=2, b=0),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+            )
             st.plotly_chart(fig_tree, use_container_width=True)
 
     st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
@@ -215,7 +288,7 @@ def render_fleet_risk(df: pd.DataFrame) -> None:
             "**1. Indikator Kinerja Utama (Kartu KPI):**\n"
             "- **Rata Rata Utilisasi Armada:** Persentase keterisian kapasitas muatan truk terhadap daya angkut maksimalnya (rentang operasional 60% sampai 100%).\n"
             "- **Insiden Kerusakan Mekanis:** Total kejadian gangguan mesin atau mogok selama perjalanan.\n"
-            "- **Perjalanan Muatan Tinggi (>= 90%):** Jumlah perjalanan dengan beban muatan mendekati kapasitas puncak.\n"
+            "- **Trip Utilisasi Kritis (>= 90%):** Jumlah perjalanan lintas seluruh kategori kargo yang memanfaatkan kapasitas angkut truk mencapai 90% ke atas.\n"
             "- **Unit Armada Aktif:** Jumlah unik unit truk yang beroperasi pada periode terpilih.\n\n"
             "**2. Penjelasan Visualisasi pada Modul Ini:**\n"
             "- **Insiden Kerusakan Mekanis per Unit Truk (Grafik Batang Bertumpuk):** Mengurutkan unit truk dari yang paling sering rusak di baris atas. Angka di dalam warna menunjukkan jumlah insiden menurut kelas risiko muatan (Merah Tinggi, Kuning Sedang, Biru Rendah, Hijau Minimal). Arahkan kursor untuk melihat *Total Trip* (total perjalanan pada kelas risiko tersebut).\n"

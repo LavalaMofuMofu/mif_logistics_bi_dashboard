@@ -10,6 +10,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from utils.data_loader import render_filter_status_banner
 from utils.theme import (
     GOOGLE_BLUE,
     GOOGLE_GREEN,
@@ -29,12 +30,15 @@ def render_overview(df: pd.DataFrame) -> None:
         variant="overview",
     )
 
+    render_filter_status_banner(df, page_key="overview")
+
     if df.empty:
-        st.warning("Tidak ada data yang cocok dengan kombinasi filter saat ini. Klik 'Atur Ulang Filter' pada panel samping.")
+        st.warning("Tidak ada data yang cocok dengan kombinasi filter saat ini. Klik 'Hapus Filter' atau 'Atur Ulang Filter' pada panel samping.")
         return
 
     # Compute KPIs
     total_shipments = len(df)
+    active_corridors = int(df["Corridor_Code"].nunique())
     otdr = (1.0 - df["Is_Delayed_Flag"].mean()) * 100.0
     delayed_df = df[df["Is_Delayed_Flag"] == 1]
     avg_delay_min = delayed_df["Delay_Duration_Minutes"].mean() if not delayed_df.empty else 0.0
@@ -52,7 +56,7 @@ def render_overview(df: pd.DataFrame) -> None:
             render_kpi_card(
                 label="Tingkat Ketepatan Pengiriman",
                 value=f"{otdr:.1f}%",
-                badge_text=f"{sign}{otdr_delta:.1f}% dr target",
+                badge_text=f"{sign}{otdr_delta:.1f}% dari target",
                 badge_tone="green" if otdr >= 85.0 else "red",
                 subtext="Target minimal 85%",
                 icon="kpi_otdr",
@@ -62,7 +66,7 @@ def render_overview(df: pd.DataFrame) -> None:
             render_kpi_card(
                 label="Total Pengiriman",
                 value=f"{total_shipments:,}",
-                badge_text="10 Koridor",
+                badge_text=f"{active_corridors} Koridor",
                 badge_tone="blue",
                 subtext="Perjalanan tercatat",
                 icon="kpi_shipments",
@@ -142,8 +146,16 @@ def render_overview(df: pd.DataFrame) -> None:
                 )
                 .sort_values(["Year", "Month_Number"])
             )
+            bulan_id = {
+                1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "Mei", 6: "Jun",
+                7: "Jul", 8: "Agu", 9: "Sep", 10: "Okt", 11: "Nov", 12: "Des",
+            }
             monthly["OTDR_Pct"] = ((1 - monthly["Delayed"] / monthly["Total"]) * 100).round(1)
-            monthly["Periode"] = monthly["Month_Name"].str[:3] + " " + monthly["Year"].astype(str)
+            monthly["Periode"] = (
+                monthly["Month_Number"].map(bulan_id).fillna(monthly["Month_Name"].str[:3])
+                + " "
+                + monthly["Year"].astype(str)
+            )
 
             fig_trend = go.Figure()
             fig_trend.add_trace(
@@ -167,7 +179,8 @@ def render_overview(df: pd.DataFrame) -> None:
                 annotation_position="top right",
             )
             apply_plotly_theme(fig_trend, height=300)
-            fig_trend.update_yaxes(range=[0, 105], title_text="Ketepatan (%)")
+            fig_trend.update_xaxes(automargin=True)
+            fig_trend.update_yaxes(range=[0, 108], title_text="Ketepatan (%)", automargin=True)
             st.plotly_chart(fig_trend, use_container_width=True)
 
     with c_rank:
@@ -193,11 +206,13 @@ def render_overview(df: pd.DataFrame) -> None:
                     marker=dict(color=corr["Color"], cornerradius=8),
                     text=corr["OTDR_Pct"].apply(lambda x: f"{x:.1f}%"),
                     textposition="outside",
+                    cliponaxis=False,
                     hovertemplate="<b>%{y}</b><br>Ketepatan: %{x:.1f}%<extra></extra>",
                 )
             )
             apply_plotly_theme(fig_corr, height=300)
-            fig_corr.update_xaxes(range=[0, 105], title_text="Ketepatan (%)")
+            fig_corr.update_xaxes(range=[0, 114], title_text="Ketepatan (%)")
+            fig_corr.update_yaxes(automargin=True)
             st.plotly_chart(fig_corr, use_container_width=True)
 
     with st.expander("Panduan Definisi Indikator Kinerja dan Cara Membaca Visualisasi"):

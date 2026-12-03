@@ -179,17 +179,48 @@ def render_global_sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
 
         # Compute filtered view so we can display live matched count badge
         filtered = df.copy()
+        active_filter_tags = []
         if isinstance(date_range, (tuple, list)) and len(date_range) == 2:
             start_d, end_d = pd.to_datetime(date_range[0]), pd.to_datetime(date_range[1])
             filtered = filtered[(filtered["Full_Date"] >= start_d) & (filtered["Full_Date"] <= end_d)]
+            if date_range[0] != min_date or date_range[1] != max_date:
+                active_filter_tags.append(
+                    f"Tanggal: {date_range[0].strftime('%d/%m/%Y')} sampai {date_range[1].strftime('%d/%m/%Y')}"
+                )
         if sel_corridors:
             filtered = filtered[filtered["Corridor_Code"].isin(sel_corridors)]
+            if len(sel_corridors) == len(corridors):
+                lbl_cor = f"Semua ({len(corridors)})"
+            elif len(sel_corridors) <= 2:
+                lbl_cor = ", ".join(sel_corridors)
+            else:
+                lbl_cor = f"{sel_corridors[0]}, {sel_corridors[1]} (+{len(sel_corridors) - 2})"
+            active_filter_tags.append(f"Koridor: {lbl_cor}")
         if sel_cargos:
             filtered = filtered[filtered["Cargo_Category"].isin(sel_cargos)]
+            short_cargo_map = {
+                "Barang Konsumsi / Retail FMCG": "FMCG",
+                "Material Konstruksi & Mesin Berat": "Konstruksi & Mesin",
+                "Suku Cadang Otomotif & Elektronik": "Otomotif & Elektronik",
+                "Tekstil, Garmen & Paket Ekspedisi": "Tekstil & Paket",
+            }
+            short_sel = [short_cargo_map.get(c, c) for c in sel_cargos]
+            if len(sel_cargos) == len(cargos):
+                lbl_car = f"Semua ({len(cargos)})"
+            elif len(short_sel) <= 2:
+                lbl_car = ", ".join(short_sel)
+            else:
+                lbl_car = f"{short_sel[0]}, {short_sel[1]} (+{len(short_sel) - 2})"
+            active_filter_tags.append(f"Komoditas: {lbl_car}")
         if sla_choice == "Tepat Waktu":
             filtered = filtered[filtered["SLA_Status"] == "On Time"]
+            active_filter_tags.append("Status: Tepat Waktu")
         elif sla_choice == "Terlambat":
             filtered = filtered[filtered["SLA_Status"] == "Delayed"]
+            active_filter_tags.append("Status: Terlambat")
+
+        st.session_state["active_filter_tags"] = active_filter_tags
+        st.session_state["total_dwh_rows"] = len(df)
 
         active_count = len(filtered)
         total_count = len(df)
@@ -202,10 +233,16 @@ def render_global_sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
             unsafe_allow_html=True,
         )
 
+        reset_label = (
+            f"Hapus Semua Filter ({len(active_filter_tags)} Aktif)"
+            if active_filter_tags
+            else "Atur Ulang Filter"
+        )
         if st.button(
-            "Atur Ulang Filter",
+            reset_label,
             icon=":material/restart_alt:",
             key=f"btn_reset_{rc}",
+            type="primary" if active_filter_tags else "secondary",
             width="stretch",
         ):
             st.session_state.reset_counter += 1
@@ -213,7 +250,7 @@ def render_global_sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
 
         audit = load_audit_metadata()
         if audit:
-            ts = audit.get("execution_timestamp", "-")
+            ts = audit.get("execution_timestamp", "Belum tercatat")
             ok = audit.get("reconciliation_passed", False)
             dot_color = "#34A853" if ok else "#EA4335"
             status_txt = "Validasi DWH Sesuai" if ok else "Perlu Pemeriksaan"
@@ -231,3 +268,47 @@ def render_global_sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
             )
 
     return filtered
+
+
+def render_filter_status_banner(df: pd.DataFrame, page_key: str) -> None:
+    """
+    Display an active filter summary bar with a 1-click clear button (H1, H3)
+    and a small-sample caution banner when fewer than 10 trips match (H5).
+    """
+    tags = st.session_state.get("active_filter_tags", [])
+    total_rows = st.session_state.get("total_dwh_rows", len(df))
+
+    if tags:
+        chips_html = "".join(f'<span class="active-filter-chip">{t}</span>' for t in tags)
+        col_bar, col_btn = st.columns([5.4, 1.2], gap="small", vertical_alignment="center")
+        with col_bar:
+            st.markdown(
+                f"""
+                <div class="active-filter-bar">
+                    <span class="active-filter-label">Filter Aktif ({len(df):,} dari {total_rows:,} trip):</span>
+                    {chips_html}
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        with col_btn:
+            if st.button(
+                "Hapus Filter",
+                icon=":material/close:",
+                key=f"btn_clear_top_{page_key}_{st.session_state.get('reset_counter', 0)}",
+                width="stretch",
+            ):
+                st.session_state.reset_counter = st.session_state.get("reset_counter", 0) + 1
+                st.rerun()
+        st.markdown("<div style='height: 0.45rem;'></div>", unsafe_allow_html=True)
+
+    if 0 < len(df) < 10:
+        st.markdown(
+            f"""
+            <div class="small-sample-alert">
+                <b>Perhatian Sampel Kecil:</b> Kombinasi filter saat ini hanya menyisakan <b>{len(df)} trip</b> (kurang dari 10 trip).
+                Nilai persentase dan rata rata KPI pada sampel sangat kecil dapat kurang representatif secara statistik.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
