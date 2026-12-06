@@ -463,7 +463,91 @@ def build_facts_and_validate(
         row_counts[fact_name] = len(fact_df)
         logger.info(f"Saved fact table {fact_name}.parquet: {len(fact_df)} rows.")
 
-    return row_counts
+    return row_counts, facts
+
+
+def load_to_postgresql(
+    dims: Dict[str, pd.DataFrame],
+    facts: Dict[str, pd.DataFrame],
+    dq_metrics: Dict[str, int],
+    start_time: datetime,
+    duration_sec: float,
+    reconciliation_passed: bool,
+    logger: logging.Logger,
+) -> bool:
+    """Load the 9-table Kimball Star Schema + Audit Log into PostgreSQL 16 atomically."""
+    try:
+        from sqlalchemy import create_engine, text
+    except ImportError:
+        logger.warning("SQLAlchemy not installed; skipping PostgreSQL load (Parquet Gold still saved).")
+        return False
+
+    db_url = os.getenv(
+        "DWH_DB_URL",
+        "postgresql+psycopg2://mif_admin:mif_secret_2026@localhost:5432/mif_logistics_dwh",
+    )
+    sql_init_path = BASE_DIR / "sql" / "init_dwh_schema.sql"
+
+    try:
+        engine = create_engine(db_url, connect_args={"connect_timeout": 3})
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception as exc:
+        logger.warning(f"PostgreSQL unreachable ({exc}); skipping DB load (Gold Parquet remains active).")
+        return False
+
+    logger.info("STAGE 4 (LOAD TO POSTGRESQL 16): Initializing schema and loading 9 Star Schema tables.")
+    try:
+        with engine.begin() as conn:
+            # Ensure schema tables, PKs, FKs, B-Tree indexes, and view exist
+            if sql_init_path.exists():
+                raw_sql = sql_init_path.read_text(encoding="utf-8")
+                conn.exec_driver_sql(raw_sql)
+
+            # Load 6 Conformed Dimensions first (respecting FK dependency order)
+            dim_order = ["DimDate", "DimTimeOfDay", "DimTruck", "DimRoute", "DimCargo", "DimHub"]
+            for dim_name in dim_order:
+                dim_df = dims[dim_name].copy()
+                dim_df.to_sql(dim_name, con=conn, if_exists="append", index=False, method="multi", chunksize=500)
+                logger.info(f"PostgreSQL loaded dimension {dim_name}: {len(dim_df)} rows.")
+
+            # Load 3 Core Fact Tables
+            fact_order = ["FactShipmentDelivery", "FactHubDwellTime", "FactFleetUtilization"]
+            for fact_name in fact_order:
+                fact_df = facts[fact_name].copy()
+                fact_df.to_sql(fact_name, con=conn, if_exists="append", index=False, method="multi", chunksize=500)
+                logger.info(f"PostgreSQL loaded fact {fact_name}: {len(fact_df)} rows.")
+
+            # Record ETL Audit Log in PostgreSQL
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO etl_execution_audit_log (
+                        execution_timestamp, duration_seconds, status,
+                        raw_rows, clean_rows, quarantined_rows,
+                        duplicates_removed, null_imputed, reconciliation_passed
+                    ) VALUES (
+                        :ts, :dur, :st, :raw, :clean, :quar, :dups, :nulls, :recon
+                    )
+                    """
+                ),
+                {
+                    "ts": start_time,
+                    "dur": duration_sec,
+                    "st": "SUCCESS",
+                    "raw": dq_metrics["raw_rows"],
+                    "clean": dq_metrics["clean_rows"],
+                    "quar": dq_metrics["quarantined_rows"],
+                    "dups": dq_metrics["duplicates_removed"],
+                    "nulls": dq_metrics["null_delay_reason_imputed"],
+                    "recon": reconciliation_passed,
+                },
+            )
+            logger.info("PostgreSQL atomic transaction committed successfully (9 tables + audit log).")
+        return True
+    except Exception as exc:
+        logger.error(f"PostgreSQL load failed and rolled back: {exc}")
+        return False
 
 
 def main() -> None:
@@ -483,21 +567,29 @@ def main() -> None:
         "DimHub": build_dim_hub(df_routes),
     }
 
-    table_counts = build_facts_and_validate(df_clean, dims, logger)
+    table_counts, facts = build_facts_and_validate(df_clean, dims, logger)
 
+    reconciliation_passed = (
+        dq_metrics["raw_rows"] - dq_metrics["quarantined_rows"] - dq_metrics["duplicates_removed"]
+        == table_counts["FactShipmentDelivery"]
+        == table_counts["FactHubDwellTime"]
+        == table_counts["FactFleetUtilization"]
+    )
     duration_sec = round((datetime.now() - start_time).total_seconds(), 3)
+
+    pg_loaded = load_to_postgresql(
+        dims, facts, dq_metrics, start_time, duration_sec, reconciliation_passed, logger
+    )
+    total_duration_sec = round((datetime.now() - start_time).total_seconds(), 3)
+
     audit_summary = {
         "execution_timestamp": start_time.strftime("%Y-%m-%d %H:%M:%S"),
-        "duration_seconds": duration_sec,
+        "duration_seconds": total_duration_sec,
         "status": "SUCCESS",
+        "postgres_loaded": pg_loaded,
         "data_quality_metrics": dq_metrics,
         "gold_star_schema_row_counts": table_counts,
-        "reconciliation_passed": (
-            dq_metrics["raw_rows"] - dq_metrics["quarantined_rows"] - dq_metrics["duplicates_removed"]
-            == table_counts["FactShipmentDelivery"]
-            == table_counts["FactHubDwellTime"]
-            == table_counts["FactFleetUtilization"]
-        ),
+        "reconciliation_passed": reconciliation_passed,
     }
 
     audit_path = GOLD_DIR / "etl_execution_audit_log.json"
@@ -505,8 +597,9 @@ def main() -> None:
         json.dump(audit_summary, f, indent=2)
 
     logger.info(f"Row Count Reconciliation Passed: {audit_summary['reconciliation_passed']}")
+    logger.info(f"PostgreSQL 16 DWH Loaded: {pg_loaded}")
     logger.info(f"Audit summary written to: {audit_path}")
-    logger.info(f"=== ETL PIPELINE COMPLETED IN {duration_sec} SECONDS ===")
+    logger.info(f"=== ETL PIPELINE COMPLETED IN {total_duration_sec} SECONDS ===")
 
 
 if __name__ == "__main__":

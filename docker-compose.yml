@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mif_logistics_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mif_logistics_dwh
+      POSTGRES_USER: mif_admin
+      POSTGRES_PASSWORD: mif_secret_2026
+    ports:
+      - "5432:5432"
+    volumes:
+      - mif_pgdata:/var/lib/postgresql/data
+      - ./sql/init_dwh_schema.sql:/docker-entrypoint-initdb.d/01_init_dwh_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mif_admin -d mif_logistics_dwh"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  dashboard:
+    build: .
+    container_name: mif_logistics_dashboard
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DWH_DB_URL: postgresql+psycopg2://mif_admin:mif_secret_2026@postgres:5432/mif_logistics_dwh
+    ports:
+      - "8501:8501"
+
+volumes:
+  mif_pgdata:

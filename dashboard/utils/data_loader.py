@@ -6,8 +6,9 @@ Reads solely from the 9-table Kimball Star Schema in data/lake/gold/.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 import pandas as pd
 import streamlit as st
@@ -18,6 +19,33 @@ BRONZE_DIR = BASE_DIR / "data" / "lake" / "bronze"
 SILVER_DIR = BASE_DIR / "data" / "lake" / "silver"
 GOLD_DIR = BASE_DIR / "data" / "lake" / "gold"
 LOG_DIR = BASE_DIR / "logs"
+
+DEFAULT_PG_URL = "postgresql+psycopg2://mif_admin:mif_secret_2026@localhost:5432/mif_logistics_dwh"
+
+
+@st.cache_resource(ttl=300)
+def _get_postgres_engine():
+    """Return a verified SQLAlchemy engine for PostgreSQL 16 if reachable, else None."""
+    try:
+        from sqlalchemy import create_engine, text
+    except ImportError:
+        return None
+
+    db_url = os.getenv("DWH_DB_URL", DEFAULT_PG_URL)
+    try:
+        engine = create_engine(db_url, connect_args={"connect_timeout": 2}, pool_pre_ping=True)
+        with engine.connect() as conn:
+            cnt = conn.execute(text('SELECT COUNT(*) FROM "FactShipmentDelivery"')).scalar()
+            if cnt and int(cnt) > 0:
+                return engine
+    except Exception:
+        return None
+    return None
+
+
+def get_active_data_source() -> str:
+    """Return human-readable label of active DWH backend (PostgreSQL 16 vs Gold Parquet)."""
+    return "PostgreSQL 16 DWH" if _get_postgres_engine() is not None else "Gold Parquet (9 Tabel)"
 
 
 @st.cache_data(ttl=3600)
@@ -41,7 +69,7 @@ def load_etl_log_text(max_lines: int = 40) -> str:
 
 @st.cache_data(ttl=3600)
 def load_star_schema() -> Dict[str, pd.DataFrame]:
-    """Load all 9 Star Schema Parquet tables from the Gold Data Lake zone."""
+    """Load all 9 Star Schema tables from PostgreSQL 16 DWH when available, else Gold Parquet."""
     tables = [
         "DimDate",
         "DimTimeOfDay",
@@ -53,6 +81,13 @@ def load_star_schema() -> Dict[str, pd.DataFrame]:
         "FactHubDwellTime",
         "FactFleetUtilization",
     ]
+    engine = _get_postgres_engine()
+    if engine is not None:
+        try:
+            with engine.connect() as conn:
+                return {t: pd.read_sql(f'SELECT * FROM "{t}"', conn) for t in tables}
+        except Exception:
+            pass
     return {t: pd.read_parquet(GOLD_DIR / f"{t}.parquet") for t in tables}
 
 
@@ -69,9 +104,29 @@ def load_audit_metadata() -> dict:
 @st.cache_data(ttl=3600)
 def get_joined_analytical_view() -> pd.DataFrame:
     """
-    Join the 3 Core Fact Tables with Conformed Dimensions to provide
-    a unified analytical mart view while preserving 100% Star Schema lineage.
+    Read unified analytical mart view from PostgreSQL 16 (vw_logistics_analytical_mart)
+    when available, or join the 9 Gold Star Schema Parquet tables directly.
     """
+    engine = _get_postgres_engine()
+    if engine is not None:
+        try:
+            with engine.connect() as conn:
+                df_pg = pd.read_sql("SELECT * FROM vw_logistics_analytical_mart", conn)
+                df_pg["Full_Date"] = pd.to_datetime(df_pg["Full_Date"])
+                for num_col in [
+                    "Planned_Duration_Hours",
+                    "Actual_Duration_Hours",
+                    "Delay_Duration_Minutes",
+                    "Asset_Utilization_Percentage",
+                    "Standard_Distance_KM",
+                    "Max_Payload_Ton",
+                ]:
+                    if num_col in df_pg.columns:
+                        df_pg[num_col] = pd.to_numeric(df_pg[num_col], errors="coerce")
+                return df_pg
+        except Exception:
+            pass
+
     schema = load_star_schema()
 
     df = (
@@ -254,6 +309,7 @@ def render_global_sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
             ok = audit.get("reconciliation_passed", False)
             dot_color = "#34A853" if ok else "#EA4335"
             status_txt = "Validasi DWH Sesuai" if ok else "Perlu Pemeriksaan"
+            src_label = get_active_data_source()
             st.markdown(
                 f"""
                 <div class="sidebar-dwh-card">
@@ -261,6 +317,7 @@ def render_global_sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
                         <span style="width:8px; height:8px; border-radius:50%; background:{dot_color}; display:inline-block;"></span>
                         <span>{status_txt}</span>
                     </div>
+                    <div class="sidebar-dwh-time">Sumber: {src_label}</div>
                     <div class="sidebar-dwh-time">Pembaruan: {ts}</div>
                 </div>
                 """,
