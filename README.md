@@ -5,7 +5,6 @@
 Proyek Ujian Akhir Semester (UAS) Mata Kuliah **Kecerdasan Bisnis (Bidang Manajemen Teknologi Informasi / MTI)**  
 **Penulis:** Muhammad Irgi Fahrezha (`NIM. 2410817210005`)  
 **Program Studi:** Teknologi Informasi, Fakultas Teknik, Universitas Lambung Mangkurat (ULM), Banjarmasin  
-**Dosen Pengampu:** Erika Maulidiya, S.Kom., M.Kom.
 
 ---
 
