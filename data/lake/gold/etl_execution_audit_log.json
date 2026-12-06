@@ -1,7 +1,8 @@
 {
-  "execution_timestamp": "2026-11-26 23:04:25",
-  "duration_seconds": 0.475,
+  "execution_timestamp": "2026-12-03 23:02:47",
+  "duration_seconds": 1.786,
   "status": "SUCCESS",
+  "postgres_loaded": true,
   "data_quality_metrics": {
     "raw_rows": 1000,
     "quarantined_rows": 0,

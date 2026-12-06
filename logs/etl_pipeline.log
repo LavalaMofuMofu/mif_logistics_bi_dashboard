@@ -21,3 +21,74 @@
 2026-11-26 23:04:26 | INFO     | Row Count Reconciliation Passed: True
 2026-11-26 23:04:26 | INFO     | Audit summary written to: C:\Users\Lenovo\.gemini\antigravity\scratch\Smart_Logistics_Data_Lake\data\lake\gold\etl_execution_audit_log.json
 2026-11-26 23:04:26 | INFO     | === ETL PIPELINE COMPLETED IN 0.475 SECONDS ===
+2026-12-03 23:02:08 | INFO     | === STARTING PT. MIF LOGISTICS MEDALLION ETL PIPELINE ===
+2026-12-03 23:02:08 | INFO     | STAGE 1 (EXTRACT): Reading source CSV files from raw/ directory.
+2026-12-03 23:02:08 | INFO     | Extracted smart_logistics_enriched_dataset.csv: 1000 rows, 20 columns -> Bronze archived.
+2026-12-03 23:02:08 | INFO     | Extracted external_indonesia_route_reference.csv: 10 rows, 7 columns -> Bronze archived.
+2026-12-03 23:02:08 | INFO     | Extracted external_cargo_commodity_reference.csv: 4 rows, 9 columns -> Bronze archived.
+2026-12-03 23:02:08 | INFO     | STAGE 2 (TRANSFORM): Applying cleansing, validation, standardization, and SLA rules.
+2026-12-03 23:02:08 | INFO     | Boundary & referential validation passed: 0 invalid rows quarantined.
+2026-12-03 23:02:08 | INFO     | Deduplication check passed: 0 duplicate records found.
+2026-12-03 23:02:08 | WARNING  | Imputed 263 NULL values in Logistics_Delay_Reason ('None' for On-Time, 'Unknown' for Delayed).
+2026-12-03 23:02:08 | INFO     | Saved cleaned dataset to Silver Zone: staging_delivery_clean.parquet (1000 rows).
+2026-12-03 23:02:08 | INFO     | STAGE 3 (LOAD TO GOLD): Constructing 9-Table Kimball Multi-Fact Star Schema.
+2026-12-03 23:02:08 | INFO     | Saved dimension DimDate.parquet: 366 rows.
+2026-12-03 23:02:08 | INFO     | Saved dimension DimTimeOfDay.parquet: 1440 rows.
+2026-12-03 23:02:08 | INFO     | Saved dimension DimTruck.parquet: 10 rows.
+2026-12-03 23:02:08 | INFO     | Saved dimension DimRoute.parquet: 10 rows.
+2026-12-03 23:02:08 | INFO     | Saved dimension DimCargo.parquet: 4 rows.
+2026-12-03 23:02:08 | INFO     | Saved dimension DimHub.parquet: 15 rows.
+2026-12-03 23:02:08 | INFO     | Saved fact table FactShipmentDelivery.parquet: 1000 rows.
+2026-12-03 23:02:08 | INFO     | Saved fact table FactHubDwellTime.parquet: 1000 rows.
+2026-12-03 23:02:08 | INFO     | Saved fact table FactFleetUtilization.parquet: 1000 rows.
+2026-12-03 23:02:10 | INFO     | STAGE 4 (LOAD TO POSTGRESQL 16): Initializing schema and loading 9 Star Schema tables.
+2026-12-03 23:02:10 | INFO     | PostgreSQL loaded dimension DimDate: 366 rows.
+2026-12-03 23:02:10 | INFO     | PostgreSQL loaded dimension DimTimeOfDay: 1440 rows.
+2026-12-03 23:02:10 | INFO     | PostgreSQL loaded dimension DimTruck: 10 rows.
+2026-12-03 23:02:10 | INFO     | PostgreSQL loaded dimension DimRoute: 10 rows.
+2026-12-03 23:02:10 | ERROR    | PostgreSQL load failed and rolled back: Execution failed on sql 'INSERT INTO "DimCargo" ("Cargo_SK", "Commodity_Code", "Cargo_Category", "Specific_Commodity", "Load_Weight_Class", "Handling_Equipment", "Mechanical_Risk_Level", "Standard_Dwell_Time_Min") VALUES (:Cargo_SK_m0, :Commodity_Code_m0, :Cargo_Category_m0, :Specific_Commodity_m0, :Load_Weight_Class_m0, :Handling_Equipment_m0, :Mechanical_Risk_Level_m0, :Standard_Dwell_Time_Min_m0), (:Cargo_SK_m1, :Commodity_Code_m1, :Cargo_Category_m1, :Specific_Commodity_m1, :Load_Weight_Class_m1, :Handling_Equipment_m1, :Mechanical_Risk_Level_m1, :Standard_Dwell_Time_Min_m1), (:Cargo_SK_m2, :Commodity_Code_m2, :Cargo_Category_m2, :Specific_Commodity_m2, :Load_Weight_Class_m2, :Handling_Equipment_m2, :Mechanical_Risk_Level_m2, :Standard_Dwell_Time_Min_m2), (:Cargo_SK_m3, :Commodity_Code_m3, :Cargo_Category_m3, :Specific_Commodity_m3, :Load_Weight_Class_m3, :Handling_Equipment_m3, :Mechanical_Risk_Level_m3, :Standard_Dwell_Time_Min_m3)': (psycopg2.errors.InvalidTextRepresentation) invalid input syntax for type integer: "10 - 20"
+LINE 1: ... Load', 'Manual Trolley / Hand Carry', 'Minimal', '10 - 20')...
+                                                             ^
+
+[SQL: INSERT INTO "DimCargo" ("Cargo_SK", "Commodity_Code", "Cargo_Category", "Specific_Commodity", "Load_Weight_Class", "Handling_Equipment", "Mechanical_Risk_Level", "Standard_Dwell_Time_Min") VALUES (%(Cargo_SK_m0)s, %(Commodity_Code_m0)s, %(Cargo_Category_m0)s, %(Specific_Commodity_m0)s, %(Load_Weight_Class_m0)s, %(Handling_Equipment_m0)s, %(Mechanical_Risk_Level_m0)s, %(Standard_Dwell_Time_Min_m0)s), (%(Cargo_SK_m1)s, %(Commodity_Code_m1)s, %(Cargo_Category_m1)s, %(Specific_Commodity_m1)s, %(Load_Weight_Class_m1)s, %(Handling_Equipment_m1)s, %(Mechanical_Risk_Level_m1)s, %(Standard_Dwell_Time_Min_m1)s), (%(Cargo_SK_m2)s, %(Commodity_Code_m2)s, %(Cargo_Category_m2)s, %(Specific_Commodity_m2)s, %(Load_Weight_Class_m2)s, %(Handling_Equipment_m2)s, %(Mechanical_Risk_Level_m2)s, %(Standard_Dwell_Time_Min_m2)s), (%(Cargo_SK_m3)s, %(Commodity_Code_m3)s, %(Cargo_Category_m3)s, %(Specific_Commodity_m3)s, %(Load_Weight_Class_m3)s, %(Handling_Equipment_m3)s, %(Mechanical_Risk_Level_m3)s, %(Standard_Dwell_Time_Min_m3)s)]
+[parameters: {'Cargo_SK_m0': 1, 'Commodity_Code_m0': 'CMD-APPRL-04', 'Cargo_Category_m0': 'Tekstil, Garmen & Paket Ekspedisi', 'Specific_Commodity_m0': 'Clothing, Men & Women Footwear, Parcel Boxes', 'Load_Weight_Class_m0': 'Light-Volumetric Load', 'Handling_Equipment_m0': 'Manual Trolley / Hand Carry', 'Mechanical_Risk_Level_m0': 'Minimal', 'Standard_Dwell_Time_Min_m0': '10 - 20', 'Cargo_SK_m1': 2, 'Commodity_Code_m1': 'CMD-AUTO-02', 'Cargo_Category_m1': 'Suku Cadang Otomotif & Elektronik', 'Specific_Commodity_m1': 'Automotive Parts, Batteries & Precision Tools', 'Load_Weight_Class_m1': 'Medium-Heavy Load', 'Handling_Equipment_m1': 'Standard Forklift', 'Mechanical_Risk_Level_m1': 'Medium', 'Standard_Dwell_Time_Min_m1': '30 - 45', 'Cargo_SK_m2': 3, 'Commodity_Code_m2': 'CMD-FMCG-03', 'Cargo_Category_m2': 'Barang Konsumsi / Retail FMCG', 'Specific_Commodity_m2': 'Packaged Foods, Personal Care & Household Goods', 'Load_Weight_Class_m2': 'Medium Load', 'Handling_Equipment_m2': 'Palletized Forklift / Hand Pallet', 'Mechanical_Risk_Level_m2': 'Low', 'Standard_Dwell_Time_Min_m2': '20 - 30', 'Cargo_SK_m3': 4, 'Commodity_Code_m3': 'CMD-HEAVY-01', 'Cargo_Category_m3': 'Material Konstruksi & Mesin Berat', 'Specific_Commodity_m3': 'Heavy Industrial Machinery & Metal Hardware', 'Load_Weight_Class_m3': 'Heavy Load', 'Handling_Equipment_m3': 'Crane & Heavy Forklift', 'Mechanical_Risk_Level_m3': 'High', 'Standard_Dwell_Time_Min_m3': '45 - 60'}]
+(Background on this error at: https://sqlalche.me/e/21/9h9h)
+2026-12-03 23:02:10 | INFO     | Row Count Reconciliation Passed: True
+2026-12-03 23:02:10 | INFO     | PostgreSQL 16 DWH Loaded: False
+2026-12-03 23:02:10 | INFO     | Audit summary written to: C:\Users\Lenovo\.gemini\antigravity\scratch\Smart_Logistics_Data_Lake\data\lake\gold\etl_execution_audit_log.json
+2026-12-03 23:02:10 | INFO     | === ETL PIPELINE COMPLETED IN 2.203 SECONDS ===
+2026-12-03 23:02:47 | INFO     | === STARTING PT. MIF LOGISTICS MEDALLION ETL PIPELINE ===
+2026-12-03 23:02:47 | INFO     | STAGE 1 (EXTRACT): Reading source CSV files from raw/ directory.
+2026-12-03 23:02:47 | INFO     | Extracted smart_logistics_enriched_dataset.csv: 1000 rows, 20 columns -> Bronze archived.
+2026-12-03 23:02:47 | INFO     | Extracted external_indonesia_route_reference.csv: 10 rows, 7 columns -> Bronze archived.
+2026-12-03 23:02:47 | INFO     | Extracted external_cargo_commodity_reference.csv: 4 rows, 9 columns -> Bronze archived.
+2026-12-03 23:02:47 | INFO     | STAGE 2 (TRANSFORM): Applying cleansing, validation, standardization, and SLA rules.
+2026-12-03 23:02:47 | INFO     | Boundary & referential validation passed: 0 invalid rows quarantined.
+2026-12-03 23:02:47 | INFO     | Deduplication check passed: 0 duplicate records found.
+2026-12-03 23:02:47 | WARNING  | Imputed 263 NULL values in Logistics_Delay_Reason ('None' for On-Time, 'Unknown' for Delayed).
+2026-12-03 23:02:47 | INFO     | Saved cleaned dataset to Silver Zone: staging_delivery_clean.parquet (1000 rows).
+2026-12-03 23:02:47 | INFO     | STAGE 3 (LOAD TO GOLD): Constructing 9-Table Kimball Multi-Fact Star Schema.
+2026-12-03 23:02:47 | INFO     | Saved dimension DimDate.parquet: 366 rows.
+2026-12-03 23:02:47 | INFO     | Saved dimension DimTimeOfDay.parquet: 1440 rows.
+2026-12-03 23:02:47 | INFO     | Saved dimension DimTruck.parquet: 10 rows.
+2026-12-03 23:02:47 | INFO     | Saved dimension DimRoute.parquet: 10 rows.
+2026-12-03 23:02:47 | INFO     | Saved dimension DimCargo.parquet: 4 rows.
+2026-12-03 23:02:47 | INFO     | Saved dimension DimHub.parquet: 15 rows.
+2026-12-03 23:02:47 | INFO     | Saved fact table FactShipmentDelivery.parquet: 1000 rows.
+2026-12-03 23:02:47 | INFO     | Saved fact table FactHubDwellTime.parquet: 1000 rows.
+2026-12-03 23:02:47 | INFO     | Saved fact table FactFleetUtilization.parquet: 1000 rows.
+2026-12-03 23:02:47 | INFO     | STAGE 4 (LOAD TO POSTGRESQL 16): Initializing schema and loading 9 Star Schema tables.
+2026-12-03 23:02:47 | INFO     | PostgreSQL loaded dimension DimDate: 366 rows.
+2026-12-03 23:02:48 | INFO     | PostgreSQL loaded dimension DimTimeOfDay: 1440 rows.
+2026-12-03 23:02:48 | INFO     | PostgreSQL loaded dimension DimTruck: 10 rows.
+2026-12-03 23:02:48 | INFO     | PostgreSQL loaded dimension DimRoute: 10 rows.
+2026-12-03 23:02:48 | INFO     | PostgreSQL loaded dimension DimCargo: 4 rows.
+2026-12-03 23:02:48 | INFO     | PostgreSQL loaded dimension DimHub: 15 rows.
+2026-12-03 23:02:48 | INFO     | PostgreSQL loaded fact FactShipmentDelivery: 1000 rows.
+2026-12-03 23:02:48 | INFO     | PostgreSQL loaded fact FactHubDwellTime: 1000 rows.
+2026-12-03 23:02:48 | INFO     | PostgreSQL loaded fact FactFleetUtilization: 1000 rows.
+2026-12-03 23:02:48 | INFO     | PostgreSQL atomic transaction committed successfully (9 tables + audit log).
+2026-12-03 23:02:48 | INFO     | Row Count Reconciliation Passed: True
+2026-12-03 23:02:48 | INFO     | PostgreSQL 16 DWH Loaded: True
+2026-12-03 23:02:48 | INFO     | Audit summary written to: C:\Users\Lenovo\.gemini\antigravity\scratch\Smart_Logistics_Data_Lake\data\lake\gold\etl_execution_audit_log.json
+2026-12-03 23:02:48 | INFO     | === ETL PIPELINE COMPLETED IN 1.786 SECONDS ===
