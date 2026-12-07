@@ -11,8 +11,8 @@ Proyek Ujian Akhir Semester (UAS) Mata Kuliah **Kecerdasan Bisnis (Bidang Manaje
 ## Tautan Penting
 
 1. **Live Dashboard (Iterasi Final v1.1):** https://miflogistics.streamlit.app/
-2. **Branch Sebelum Revisi (Baseline v1.0):** `v1_baseline` (commit `0913b66`, versi yang dievaluasi 20 responden SUS & 3 evaluator Heuristik)
-3. **Branch Sesudah Revisi (Iterasi v1.1):** `main` (versi pasca perbaikan triangulasi SUS + 10 Heuristik Nielsen)
+2. **Branch Sebelum Revisi (Baseline v1.0):** `v1_baseline` (commit `0913b66`, dievaluasi pada Putaran 1 oleh 20 responden SUS & 3 evaluator Heuristik)
+3. **Branch Sesudah Revisi (Iterasi v1.1):** `main` (versi pasca perbaikan triangulasi yang divalidasi kembali pada Putaran 2 oleh 20 responden & 3 evaluator yang sama)
 
 ---
 
@@ -35,14 +35,16 @@ Proyek Ujian Akhir Semester (UAS) Mata Kuliah **Kecerdasan Bisnis (Bidang Manaje
 
 ---
 
-## Ringkasan Evaluasi MTI (SUS & 10 Heuristik Nielsen)
+## Ringkasan Evaluasi MTI Dua Putaran Berpasangan (SUS & 10 Heuristik Nielsen)
 
-1. **System Usability Scale (SUS, `N = 20` responden `R01` sampai `R20`):**
-   1. Rata rata skor akhir: **`74,25` (`Grade B / Good`)**, melampaui *Industry Benchmark* `68,0` sebesar `+6,25` poin.
-   2. Tingkat penyelesaian 5 skenario tugas (*Task Completion Rate*): **`99,0%`**.
-2. **Nielsen's 10 Usability Heuristics (`N = 3` evaluator eksternal independen `E1`, `E2`, `E3`):**
-   1. Rata rata keparahan gabungan: **`0,70` dari `4,00`** (`0` bencana usability, skor `H10 = 0,00` sempurna).
-3. **Tindak Lanjut Iterasi v1.1:**
+1. **System Usability Scale (SUS, `N = 20` responden berpasangan `R01` sampai `R20`):**
+   1. **Putaran 1 (Versi 1.0 Baseline):** Rata rata **`74,25` (`Grade B / Good`)**, Median `73,75`, Lulus ambang 68,0 sebanyak `13/20` (`65,0%`), `2` Grade F (*Unacceptable*), dan *Task Completion Rate* `99,0%`.
+   2. **Putaran 2 (Versi 1.1 Pasca Revisi):** Rata rata meningkat signifikan **`+3,88` poin menjadi `78,13` (`Grade B / Good`, `+10,13` di atas ambang industri `68,0`)**, Median **`78,75`** (`+5,00`), Standar Deviasi turun `14,94` menjadi **`11,81`**, Lulus ambang 68,0 melonjak menjadi **`16/20` (`80,0%`)**, **Grade F tereliminasi penuh (`0%`)**, dan *Task Completion Rate* mencapai **`100,0%` sempurna (`100/100`)**.
+   3. **Uji Statistik Berpasangan (*Paired t test*, `df = 19`):** `t(19) = 1,955`, **`p = 0,0328` (signifikan pada uji peningkatan satu arah `alpha = 0,05`)**, *Cohen's dz* = `0,44`.
+2. **Nielsen's 10 Usability Heuristics (`N = 3` evaluator eksternal independen berpasangan `E1`, `E2`, `E3`):**
+   1. **Putaran 1 (Versi 1.0 Baseline):** Rata rata keparahan gabungan `0,70` dari `4,00` dengan `1` isu mayor (`H3` skor `3` oleh `E2`) dan `0` isu fatal.
+   2. **Putaran 2 (Versi 1.1 Pasca Revisi):** Target kelayakan bebas isu mayor dan fatal tercapai **100% (`0` isu fatal skor 4 dan `0` isu mayor skor 3)**, dengan perbaikan langsung pada 5 prinsip sasaran (`H1`: `0,67 -> 0,33`, `H3`: `1,00 -> 0,67` dengan `E2` turun tuntas `3 -> 0`, `H5`: `1,33 -> 0,67` dengan `E2` & `E3` menjadi `0`, `H6`: `1,00 -> 0,67`, dan `H7`: `0,67 -> 0,33`). Rata rata `E2` turun `1,10 -> 0,80`, `E3` stabil `0,20`, dan `E1` menyimpulkan *"tidak ada, aman"*.
+3. **Tindak Lanjut Iterasi v1.1 (Diverifikasi pada Putaran 2):**
    1. Kartu KPI & Hero Banner responsif (`H8`), lencana koridor dinamis & pita Filter Aktif dengan tombol `Hapus Filter` sekali klik (`H1`, `H3`), peringatan sampel kecil `< 10` trip (`H5`), perbaikan donat keterlambatan & Treemap (`H2`, `H6`), penataan label & tabel lebar penuh Antrean Hub (`H6`, `H7`), serta penyeragaman Bahasa Indonesia penuh (`H2`).
 
 ---
