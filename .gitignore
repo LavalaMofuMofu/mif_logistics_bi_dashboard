@@ -13,6 +13,11 @@ metadata/
 KONTEKS_PROYEK_MIF_LOGISTICS.md
 MEMORI_UAS_MIF_LOGISTICS.md
 
+# Local secrets & environment variables (never commit real SMTP credentials)
+.env
+.env.local
+.env.*.local
+
 # Python caches & virtual envs
 __pycache__/
 *.py[cod]

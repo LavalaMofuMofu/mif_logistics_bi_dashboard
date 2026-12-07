@@ -1,19 +1,24 @@
 """
-Medallion ETL Pipeline for PT. MIF Logistics Indonesia Data Warehouse.
+Medallion ETL Pipeline for PT. MIF Logistics Data Warehouse.
 Reads raw CSV sources, applies cleansing/validation/enrichment rules,
-and outputs the 9-table Kimball Multi-Fact Star Schema (3 Fact + 6 Dim)
-in Apache Parquet format to the Gold Data Lake zone.
+outputs the 9-table Kimball Multi-Fact Star Schema (3 Fact + 6 Dim)
+in Apache Parquet format to the Gold Data Lake zone, and loads atomically
+into PostgreSQL 16 with exponential backoff retry and Gmail SMTP alerting.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import os
 import re
+import smtplib
+import time
 from datetime import datetime
+from email.message import EmailMessage
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
@@ -80,6 +85,83 @@ def setup_logger(log_path: Path) -> logging.Logger:
     logger.addHandler(file_handler)
     logger.addHandler(stream_handler)
     return logger
+
+
+def load_local_env(env_path: Path) -> None:
+    """Load key=value pairs from a local .env file without overriding OS env vars."""
+    if not env_path.exists():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
+
+
+def parse_retry_delays(raw_delays: Optional[str]) -> List[int]:
+    """Parse comma-separated backoff delays in seconds (default: 5, 15, 45)."""
+    default_delays = [5, 15, 45]
+    if not raw_delays:
+        return default_delays
+    parsed: List[int] = []
+    for token in raw_delays.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        try:
+            sec = int(float(token))
+            if sec >= 0:
+                parsed.append(sec)
+        except ValueError:
+            return default_delays
+    return parsed if parsed else default_delays
+
+
+def send_email_alert(
+    subject: str,
+    body: str,
+    severity: str,
+    logger: logging.Logger,
+) -> bool:
+    """
+    Send an automated email alert via Gmail SMTP (STARTTLS port 587).
+    Safely skips if SMTP credentials are not configured in environment/.env.
+    """
+    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+    smtp_port = int(os.getenv("SMTP_PORT", "587").strip() or "587")
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_pass = os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "").strip()
+    alert_to = os.getenv("ALERT_EMAIL", "").strip()
+
+    placeholders = {"", "email_anda@gmail.com", "email_tujuan_notifikasi@gmail.com", "isi_16_karakter_app_password_gmail"}
+    if smtp_user in placeholders or smtp_pass in placeholders or alert_to in placeholders:
+        logger.info(
+            f"Email alert [{severity}] skipped (SMTP credentials not configured in environment/.env)."
+        )
+        return False
+
+    msg = EmailMessage()
+    msg["Subject"] = f"[PT. MIF Logistics ETL | {severity}] {subject}"
+    msg["From"] = smtp_user
+    msg["To"] = alert_to
+    msg.set_content(body)
+
+    try:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+        logger.info(f"Email alert [{severity}] sent successfully to {alert_to} via {smtp_host}:{smtp_port}.")
+        return True
+    except Exception as exc:
+        logger.warning(f"Failed to send email alert [{severity}] via SMTP ({smtp_host}:{smtp_port}): {exc}")
+        return False
 
 
 def extract_to_bronze(logger: logging.Logger) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -474,132 +556,271 @@ def load_to_postgresql(
     duration_sec: float,
     reconciliation_passed: bool,
     logger: logging.Logger,
-) -> bool:
-    """Load the 9-table Kimball Star Schema + Audit Log into PostgreSQL 16 atomically."""
+    retry_delays: Optional[List[int]] = None,
+    db_url_override: Optional[str] = None,
+) -> Tuple[bool, int, Optional[str]]:
+    """
+    Load the 9-table Kimball Star Schema + Audit Log into PostgreSQL 16 atomically
+    with multi-attempt exponential backoff retry (default: 5s, 15s, 45s).
+    """
+    delays = retry_delays if retry_delays is not None else [5, 15, 45]
     try:
         from sqlalchemy import create_engine, text
     except ImportError:
-        logger.warning("SQLAlchemy not installed; skipping PostgreSQL load (Parquet Gold still saved).")
-        return False
+        msg = "SQLAlchemy not installed; skipping PostgreSQL load (Parquet Gold still saved)."
+        logger.warning(msg)
+        return False, 0, msg
 
-    db_url = os.getenv(
+    db_url = db_url_override or os.getenv(
         "DWH_DB_URL",
         "postgresql+psycopg2://mif_admin:mif_secret_2026@localhost:5432/mif_logistics_dwh",
     )
     sql_init_path = BASE_DIR / "sql" / "init_dwh_schema.sql"
+    max_attempts = len(delays) + 1
+    last_error: Optional[str] = None
 
-    try:
-        engine = create_engine(db_url, connect_args={"connect_timeout": 3})
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-    except Exception as exc:
-        logger.warning(f"PostgreSQL unreachable ({exc}); skipping DB load (Gold Parquet remains active).")
-        return False
+    logger.info(
+        f"STAGE 4 (LOAD TO POSTGRESQL 16): Atomic load enabled with exponential backoff retries {delays}s."
+    )
 
-    logger.info("STAGE 4 (LOAD TO POSTGRESQL 16): Initializing schema and loading 9 Star Schema tables.")
-    try:
-        with engine.begin() as conn:
-            # Ensure schema tables, PKs, FKs, B-Tree indexes, and view exist
-            if sql_init_path.exists():
-                raw_sql = sql_init_path.read_text(encoding="utf-8")
-                conn.exec_driver_sql(raw_sql)
+    for attempt in range(1, max_attempts + 1):
+        try:
+            engine = create_engine(db_url, connect_args={"connect_timeout": 3})
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
 
-            # Load 6 Conformed Dimensions first (respecting FK dependency order)
-            dim_order = ["DimDate", "DimTimeOfDay", "DimTruck", "DimRoute", "DimCargo", "DimHub"]
-            for dim_name in dim_order:
-                dim_df = dims[dim_name].copy()
-                dim_df.to_sql(dim_name, con=conn, if_exists="append", index=False, method="multi", chunksize=500)
-                logger.info(f"PostgreSQL loaded dimension {dim_name}: {len(dim_df)} rows.")
+            with engine.begin() as conn:
+                # Ensure schema tables, PKs, FKs, B-Tree indexes, and view exist
+                if sql_init_path.exists():
+                    raw_sql = sql_init_path.read_text(encoding="utf-8")
+                    conn.exec_driver_sql(raw_sql)
 
-            # Load 3 Core Fact Tables
-            fact_order = ["FactShipmentDelivery", "FactHubDwellTime", "FactFleetUtilization"]
-            for fact_name in fact_order:
-                fact_df = facts[fact_name].copy()
-                fact_df.to_sql(fact_name, con=conn, if_exists="append", index=False, method="multi", chunksize=500)
-                logger.info(f"PostgreSQL loaded fact {fact_name}: {len(fact_df)} rows.")
-
-            # Record ETL Audit Log in PostgreSQL
-            conn.execute(
-                text(
-                    """
-                    INSERT INTO etl_execution_audit_log (
-                        execution_timestamp, duration_seconds, status,
-                        raw_rows, clean_rows, quarantined_rows,
-                        duplicates_removed, null_imputed, reconciliation_passed
-                    ) VALUES (
-                        :ts, :dur, :st, :raw, :clean, :quar, :dups, :nulls, :recon
+                # Load 6 Conformed Dimensions first (respecting FK dependency order)
+                dim_order = ["DimDate", "DimTimeOfDay", "DimTruck", "DimRoute", "DimCargo", "DimHub"]
+                for dim_name in dim_order:
+                    dim_df = dims[dim_name].copy()
+                    dim_df.to_sql(
+                        dim_name, con=conn, if_exists="append", index=False, method="multi", chunksize=500
                     )
-                    """
-                ),
-                {
-                    "ts": start_time,
-                    "dur": duration_sec,
-                    "st": "SUCCESS",
-                    "raw": dq_metrics["raw_rows"],
-                    "clean": dq_metrics["clean_rows"],
-                    "quar": dq_metrics["quarantined_rows"],
-                    "dups": dq_metrics["duplicates_removed"],
-                    "nulls": dq_metrics["null_delay_reason_imputed"],
-                    "recon": reconciliation_passed,
-                },
-            )
-            logger.info("PostgreSQL atomic transaction committed successfully (9 tables + audit log).")
-        return True
-    except Exception as exc:
-        logger.error(f"PostgreSQL load failed and rolled back: {exc}")
-        return False
+                    logger.info(f"PostgreSQL loaded dimension {dim_name}: {len(dim_df)} rows.")
+
+                # Load 3 Core Fact Tables
+                fact_order = ["FactShipmentDelivery", "FactHubDwellTime", "FactFleetUtilization"]
+                for fact_name in fact_order:
+                    fact_df = facts[fact_name].copy()
+                    fact_df.to_sql(
+                        fact_name, con=conn, if_exists="append", index=False, method="multi", chunksize=500
+                    )
+                    logger.info(f"PostgreSQL loaded fact {fact_name}: {len(fact_df)} rows.")
+
+                # Record ETL Audit Log in PostgreSQL
+                conn.execute(
+                    text(
+                        """
+                        INSERT INTO etl_execution_audit_log (
+                            execution_timestamp, duration_seconds, status,
+                            raw_rows, clean_rows, quarantined_rows,
+                            duplicates_removed, null_imputed, reconciliation_passed
+                        ) VALUES (
+                            :ts, :dur, :st, :raw, :clean, :quar, :dups, :nulls, :recon
+                        )
+                        """
+                    ),
+                    {
+                        "ts": start_time,
+                        "dur": duration_sec,
+                        "st": "SUCCESS",
+                        "raw": dq_metrics["raw_rows"],
+                        "clean": dq_metrics["clean_rows"],
+                        "quar": dq_metrics["quarantined_rows"],
+                        "dups": dq_metrics["duplicates_removed"],
+                        "nulls": dq_metrics["null_delay_reason_imputed"],
+                        "recon": reconciliation_passed,
+                    },
+                )
+                logger.info("PostgreSQL atomic transaction committed successfully (9 tables + audit log).")
+            return True, attempt - 1, None
+        except Exception as exc:
+            last_error = str(exc).splitlines()[0]
+            if attempt < max_attempts:
+                wait_sec = delays[attempt - 1]
+                logger.warning(
+                    f"PostgreSQL load attempt {attempt}/{max_attempts} failed ({last_error}). "
+                    f"Retrying in {wait_sec}s (exponential backoff retry {attempt}/{len(delays)})..."
+                )
+                time.sleep(wait_sec)
+            else:
+                logger.error(
+                    f"PostgreSQL load failed permanently after {len(delays)} exponential backoff retries "
+                    f"({delays}s): {last_error} | Transaction rolled back safely; Gold Parquet remains active."
+                )
+
+    return False, len(delays), last_error
+
+
+def parse_cli_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="PT. MIF Logistics Medallion ETL Pipeline with Exponential Backoff & Gmail Alerts"
+    )
+    parser.add_argument(
+        "--retry-delays",
+        type=str,
+        default=None,
+        help="Override comma-separated exponential backoff delays in seconds (e.g. '1,2,3' for fast test).",
+    )
+    parser.add_argument(
+        "--notify-success",
+        action="store_true",
+        help="Send an email summary via Gmail SMTP even when ETL completes with SUCCESS.",
+    )
+    parser.add_argument(
+        "--simulate-pg-error",
+        action="store_true",
+        help="Simulate an unreachable PostgreSQL port to verify exponential backoff retries and ERROR alert.",
+    )
+    return parser.parse_args()
 
 
 def main() -> None:
+    load_local_env(BASE_DIR / ".env")
+    args = parse_cli_args()
+
+    retry_delays = parse_retry_delays(args.retry_delays or os.getenv("ETL_RETRY_DELAYS"))
+    notify_on_success = args.notify_success or (
+        os.getenv("ETL_NOTIFY_ON_SUCCESS", "false").strip().lower() in {"1", "true", "yes"}
+    )
+    db_url_override = (
+        "postgresql+psycopg2://mif_admin:mif_secret_2026@127.0.0.1:5499/mif_logistics_dwh"
+        if args.simulate_pg_error
+        else None
+    )
+
     start_time = datetime.now()
     logger = setup_logger(LOG_DIR / "etl_pipeline.log")
     logger.info("=== STARTING PT. MIF LOGISTICS MEDALLION ETL PIPELINE ===")
+    if args.simulate_pg_error:
+        logger.warning("SIMULATION MODE ACTIVE: Targeting unreachable PostgreSQL port 5499 to test retry & alert.")
 
-    df_raw, df_routes, df_cargo = extract_to_bronze(logger)
-    df_clean, dq_metrics = clean_and_enrich(df_raw, df_routes, df_cargo, logger)
+    email_alert_sent = False
+    try:
+        df_raw, df_routes, df_cargo = extract_to_bronze(logger)
+        df_clean, dq_metrics = clean_and_enrich(df_raw, df_routes, df_cargo, logger)
 
-    dims = {
-        "DimDate": build_dim_date(df_clean),
-        "DimTimeOfDay": build_dim_time(),
-        "DimTruck": build_dim_truck(df_routes, df_clean),
-        "DimRoute": build_dim_route(df_routes, df_clean),
-        "DimCargo": build_dim_cargo(df_cargo),
-        "DimHub": build_dim_hub(df_routes),
-    }
+        dims = {
+            "DimDate": build_dim_date(df_clean),
+            "DimTimeOfDay": build_dim_time(),
+            "DimTruck": build_dim_truck(df_routes, df_clean),
+            "DimRoute": build_dim_route(df_routes, df_clean),
+            "DimCargo": build_dim_cargo(df_cargo),
+            "DimHub": build_dim_hub(df_routes),
+        }
 
-    table_counts, facts = build_facts_and_validate(df_clean, dims, logger)
+        table_counts, facts = build_facts_and_validate(df_clean, dims, logger)
 
-    reconciliation_passed = (
-        dq_metrics["raw_rows"] - dq_metrics["quarantined_rows"] - dq_metrics["duplicates_removed"]
-        == table_counts["FactShipmentDelivery"]
-        == table_counts["FactHubDwellTime"]
-        == table_counts["FactFleetUtilization"]
-    )
-    duration_sec = round((datetime.now() - start_time).total_seconds(), 3)
+        reconciliation_passed = (
+            dq_metrics["raw_rows"] - dq_metrics["quarantined_rows"] - dq_metrics["duplicates_removed"]
+            == table_counts["FactShipmentDelivery"]
+            == table_counts["FactHubDwellTime"]
+            == table_counts["FactFleetUtilization"]
+        )
+        duration_sec = round((datetime.now() - start_time).total_seconds(), 3)
 
-    pg_loaded = load_to_postgresql(
-        dims, facts, dq_metrics, start_time, duration_sec, reconciliation_passed, logger
-    )
-    total_duration_sec = round((datetime.now() - start_time).total_seconds(), 3)
+        pg_loaded, retry_used, pg_error = load_to_postgresql(
+            dims,
+            facts,
+            dq_metrics,
+            start_time,
+            duration_sec,
+            reconciliation_passed,
+            logger,
+            retry_delays=retry_delays,
+            db_url_override=db_url_override,
+        )
+        total_duration_sec = round((datetime.now() - start_time).total_seconds(), 3)
+        overall_status = "SUCCESS" if pg_loaded else "PARTIAL_SUCCESS_PARQUET_ONLY"
 
-    audit_summary = {
-        "execution_timestamp": start_time.strftime("%Y-%m-%d %H:%M:%S"),
-        "duration_seconds": total_duration_sec,
-        "status": "SUCCESS",
-        "postgres_loaded": pg_loaded,
-        "data_quality_metrics": dq_metrics,
-        "gold_star_schema_row_counts": table_counts,
-        "reconciliation_passed": reconciliation_passed,
-    }
+        # Automated Email Alerting Rules (Subbab 2.8 Tabel 6)
+        if not pg_loaded:
+            body = (
+                f"Peringatan ERROR pada Pipeline ETL PT. MIF Logistics\n"
+                f"Waktu Eksekusi      : {start_time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+                f"Status Akhir        : {overall_status}\n"
+                f"Percobaan Ulang     : {retry_used} kali (jeda {retry_delays} detik)\n"
+                f"Detail Galat        : {pg_error}\n"
+                f"Rekonsiliasi Gold   : {reconciliation_passed} ({dq_metrics['clean_rows']} baris bersih)\n"
+                f"Tindakan Otomatis   : Transaksi PostgreSQL dibatalkan (rollback); lapisan Gold Parquet tetap aman.\n"
+                f"Rekomendasi         : Periksa layanan kontainer mif_logistics_postgres lalu jalankan ulang etl/run_etl.py.\n"
+            )
+            email_alert_sent = send_email_alert(
+                "Gagal Memuat PostgreSQL 16 Setelah Retry Exponential Backoff",
+                body,
+                "ERROR",
+                logger,
+            )
+        elif dq_metrics["quarantined_rows"] > 0:
+            body = (
+                f"Peringatan WARNING Karantina Data pada Pipeline ETL PT. MIF Logistics\n"
+                f"Waktu Eksekusi      : {start_time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+                f"Baris Dikarantina   : {dq_metrics['quarantined_rows']} baris (data/lake/quarantine/)\n"
+                f"Baris Bersih Dimuat : {dq_metrics['clean_rows']} baris\n"
+                f"Status PostgreSQL   : Loaded = {pg_loaded}\n"
+            )
+            email_alert_sent = send_email_alert(
+                f"Terdeteksi {dq_metrics['quarantined_rows']} Baris Karantina pada ETL",
+                body,
+                "WARNING",
+                logger,
+            )
+        elif notify_on_success:
+            body = (
+                f"Ringkasan Eksekusi Pipeline ETL PT. MIF Logistics (BERHASIL)\n"
+                f"Waktu Eksekusi      : {start_time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+                f"Durasi Total        : {total_duration_sec} detik\n"
+                f"Status Akhir        : SUCCESS\n"
+                f"Data Masuk / Bersih : {dq_metrics['raw_rows']} / {dq_metrics['clean_rows']} baris\n"
+                f"Karantina / Duplikat: {dq_metrics['quarantined_rows']} / {dq_metrics['duplicates_removed']} baris\n"
+                f"Imputasi NULL       : {dq_metrics['null_delay_reason_imputed']} baris\n"
+                f"PostgreSQL 16 DWH   : Loaded = {pg_loaded} (9 Tabel Star Schema + 8 Indeks B-Tree)\n"
+                f"Rekonsiliasi Baris  : {reconciliation_passed}\n"
+            )
+            email_alert_sent = send_email_alert(
+                "Eksekusi Pipeline ETL Harian Selesai (SUCCESS)",
+                body,
+                "INFO",
+                logger,
+            )
 
-    audit_path = GOLD_DIR / "etl_execution_audit_log.json"
-    with open(audit_path, "w", encoding="utf-8") as f:
-        json.dump(audit_summary, f, indent=2)
+        audit_summary = {
+            "execution_timestamp": start_time.strftime("%Y-%m-%d %H:%M:%S"),
+            "duration_seconds": total_duration_sec,
+            "status": overall_status,
+            "postgres_loaded": pg_loaded,
+            "retry_attempts_used": retry_used,
+            "email_alert_sent": email_alert_sent,
+            "data_quality_metrics": dq_metrics,
+            "gold_star_schema_row_counts": table_counts,
+            "reconciliation_passed": reconciliation_passed,
+        }
 
-    logger.info(f"Row Count Reconciliation Passed: {audit_summary['reconciliation_passed']}")
-    logger.info(f"PostgreSQL 16 DWH Loaded: {pg_loaded}")
-    logger.info(f"Audit summary written to: {audit_path}")
-    logger.info(f"=== ETL PIPELINE COMPLETED IN {total_duration_sec} SECONDS ===")
+        audit_path = GOLD_DIR / "etl_execution_audit_log.json"
+        with open(audit_path, "w", encoding="utf-8") as f:
+            json.dump(audit_summary, f, indent=2)
+
+        logger.info(f"Row Count Reconciliation Passed: {audit_summary['reconciliation_passed']}")
+        logger.info(f"PostgreSQL 16 DWH Loaded: {pg_loaded} (retries used: {retry_used})")
+        logger.info(f"Email Alert Sent: {email_alert_sent}")
+        logger.info(f"Audit summary written to: {audit_path}")
+        logger.info(f"=== ETL PIPELINE COMPLETED IN {total_duration_sec} SECONDS ===")
+    except Exception as exc:
+        logger.critical(f"CRITICAL ETL pipeline failure: {exc}")
+        body = (
+            f"Peringatan CRITICAL: Pipeline ETL PT. MIF Logistics Berhenti!\n"
+            f"Waktu Kejadian : {start_time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+            f"Detail Galat   : {exc}\n"
+            f"Berkas Log     : logs/etl_pipeline.log\n"
+        )
+        send_email_alert("Kegagalan Fatal (CRITICAL) Pipeline ETL", body, "CRITICAL", logger)
+        raise
 
 
 if __name__ == "__main__":
