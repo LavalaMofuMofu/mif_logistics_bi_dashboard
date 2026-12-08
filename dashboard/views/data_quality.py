@@ -330,10 +330,27 @@ def render_data_quality(df_all: pd.DataFrame) -> None:
                         hovertemplate="Rentang: %{x}%<br>Jumlah: %{y} trip<extra></extra>",
                     )
                 )
-                fig_u.add_vline(x=60, line_dash="dash", line_color=GOOGLE_GREEN, annotation_text="Min 60%")
-                fig_u.add_vline(x=100, line_dash="dash", line_color=GOOGLE_RED, annotation_text="Maks 100%")
-                apply_plotly_theme(fig_u, height=300)
-                fig_u.update_xaxes(title_text="Utilisasi Kapasitas (%)")
+                fig_u.add_vline(
+                    x=60,
+                    line_dash="dash",
+                    line_color=GOOGLE_GREEN,
+                    annotation_text="Min 60%",
+                    annotation_position="top right",
+                    annotation_yshift=4,
+                    annotation_font=dict(size=11, color=GOOGLE_GREEN),
+                )
+                fig_u.add_vline(
+                    x=100,
+                    line_dash="dash",
+                    line_color=GOOGLE_RED,
+                    annotation_text="Maks 100%",
+                    annotation_position="top left",
+                    annotation_yshift=4,
+                    annotation_font=dict(size=11, color=GOOGLE_RED),
+                )
+                apply_plotly_theme(fig_u, height=310)
+                fig_u.update_layout(margin=dict(l=12, r=16, t=34, b=16))
+                fig_u.update_xaxes(range=[56, 104], title_text="Utilisasi Kapasitas (%)")
                 fig_u.update_yaxes(title_text="Frekuensi Trip")
                 st.plotly_chart(fig_u, use_container_width=True)
 
@@ -350,11 +367,36 @@ def render_data_quality(df_all: pd.DataFrame) -> None:
                         hovertemplate="Rentang: %{x} Menit<br>Jumlah: %{y} event<extra></extra>",
                     )
                 )
-                fig_w.add_vline(x=10, line_dash="dash", line_color=GOOGLE_GREEN, annotation_text="Min 10m")
-                fig_w.add_vline(x=45, line_dash="dot", line_color=GOOGLE_RED, annotation_text="Batas Kritis 45m")
-                fig_w.add_vline(x=60, line_dash="dash", line_color=GOOGLE_RED, annotation_text="Maks 60m")
-                apply_plotly_theme(fig_w, height=300)
-                fig_w.update_xaxes(title_text="Waktu Tunggu (Menit)")
+                fig_w.add_vline(
+                    x=10,
+                    line_dash="dash",
+                    line_color=GOOGLE_GREEN,
+                    annotation_text="Min 10m",
+                    annotation_position="top right",
+                    annotation_yshift=4,
+                    annotation_font=dict(size=11, color=GOOGLE_GREEN),
+                )
+                fig_w.add_vline(
+                    x=45,
+                    line_dash="dot",
+                    line_color=GOOGLE_RED,
+                    annotation_text="Batas Kritis 45m",
+                    annotation_position="top left",
+                    annotation_yshift=14,
+                    annotation_font=dict(size=11, color=GOOGLE_RED),
+                )
+                fig_w.add_vline(
+                    x=60,
+                    line_dash="dash",
+                    line_color=GOOGLE_RED,
+                    annotation_text="Maks 60m",
+                    annotation_position="top left",
+                    annotation_yshift=-4,
+                    annotation_font=dict(size=11, color=GOOGLE_RED),
+                )
+                apply_plotly_theme(fig_w, height=310)
+                fig_w.update_layout(margin=dict(l=12, r=16, t=38, b=16))
+                fig_w.update_xaxes(range=[6, 64], title_text="Waktu Tunggu (Menit)")
                 fig_w.update_yaxes(title_text="Frekuensi Antrean")
                 st.plotly_chart(fig_w, use_container_width=True)
 

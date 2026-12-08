@@ -46,10 +46,14 @@ def inject_bento_css() -> None:
         header[data-testid="stHeader"] {{
             background: transparent !important;
         }}
-        .block-container {{
+        .block-container,
+        div[data-testid="stMainBlockContainer"] {{
             padding-top: 3.1rem !important;
-            padding-bottom: 2rem;
-            max-width: 1400px;
+            padding-bottom: 2rem !important;
+            padding-left: clamp(1rem, 2.4vw, 2.5rem) !important;
+            padding-right: clamp(1rem, 2.4vw, 2.5rem) !important;
+            max-width: 1440px !important;
+            width: 100% !important;
         }}
 
         /* Sidebar styling */
@@ -387,7 +391,9 @@ def inject_bento_css() -> None:
             padding: 0.2rem 0.55rem;
             border-radius: 999px;
             text-align: right;
-            max-width: 68%;
+            max-width: calc(100% - 48px);
+            min-width: 0;
+            flex-shrink: 1;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -434,9 +440,8 @@ def inject_bento_css() -> None:
             color: {TEXT_MUTED};
             line-height: 1.25;
             max-width: 100%;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            white-space: normal;
+            overflow-wrap: break-word;
         }}
         .kpi-card-featured .kpi-subtext {{
             color: rgba(255, 255, 255, 0.85);

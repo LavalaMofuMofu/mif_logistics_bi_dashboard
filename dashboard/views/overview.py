@@ -124,8 +124,19 @@ def render_overview(df: pd.DataFrame) -> None:
                 textinfo="percent",
                 hovertemplate="<b>%{label}</b><br>Perjalanan: %{value}<br>Porsi: %{percent}<extra></extra>",
             )
-            apply_plotly_theme(fig_donut, height=228)
-            fig_donut.update_layout(margin=dict(l=8, r=8, t=8, b=8))
+            apply_plotly_theme(fig_donut, height=246)
+            fig_donut.update_layout(
+                margin=dict(l=8, r=8, t=12, b=38),
+                legend=dict(
+                    orientation="h",
+                    yanchor="top",
+                    y=-0.06,
+                    xanchor="center",
+                    x=0.5,
+                    bgcolor="rgba(0,0,0,0)",
+                    font=dict(size=11.5),
+                ),
+            )
             st.plotly_chart(fig_donut, use_container_width=True)
 
     st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)

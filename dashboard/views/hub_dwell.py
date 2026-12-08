@@ -168,10 +168,10 @@ def render_hub_dwell(df: pd.DataFrame) -> None:
             )
             apply_plotly_theme(fig_heat, height=chart_h)
             fig_heat.update_layout(
-                margin=dict(l=8, r=12, t=20, b=16),
+                margin=dict(l=24, r=14, t=20, b=16),
                 coloraxis_colorbar=dict(title="Menit", thickness=12, len=0.85),
             )
-            fig_heat.update_yaxes(automargin=True, tickfont=dict(size=11))
+            fig_heat.update_yaxes(automargin=True, ticklabelstandoff=4, tickfont=dict(size=11))
             fig_heat.update_xaxes(automargin=True, tickfont=dict(size=11))
             st.plotly_chart(fig_heat, use_container_width=True)
 

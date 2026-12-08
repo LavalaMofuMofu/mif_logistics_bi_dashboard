@@ -337,7 +337,7 @@ def render_filter_status_banner(df: pd.DataFrame, page_key: str) -> None:
 
     if tags:
         chips_html = "".join(f'<span class="active-filter-chip">{t}</span>' for t in tags)
-        col_bar, col_btn = st.columns([5.4, 1.2], gap="small", vertical_alignment="center")
+        col_bar, col_btn = st.columns([4.6, 1.5], gap="small", vertical_alignment="center")
         with col_bar:
             st.markdown(
                 f"""
