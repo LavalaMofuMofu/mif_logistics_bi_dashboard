@@ -180,7 +180,7 @@ def render_fleet_risk(df: pd.DataFrame) -> None:
             st.markdown(
                 """
                 <style>
-                .treemaplayer g.slice:first-child path.surface {
+                .treemaplayer g.slice:first-child:not(:only-child) path.surface {
                     stroke: none !important;
                     stroke-width: 0 !important;
                     fill: transparent !important;
@@ -190,40 +190,58 @@ def render_fleet_risk(df: pd.DataFrame) -> None:
                 unsafe_allow_html=True,
             )
 
-            fig_tree = go.Figure(
-                go.Treemap(
-                    labels=cargo_agg["Label_Display"],
-                    parents=[""] * len(cargo_agg),
-                    values=cargo_agg["Trips"],
-                    customdata=cargo_agg[["Cargo_Category", "Kelas_Muatan_ID", "Avg_Util", "Pct"]].values,
-                    root=dict(color="rgba(255,255,255,0)"),
-                    pathbar=dict(visible=False),
-                    tiling=dict(pad=0),
-                    marker=dict(
-                        colors=cargo_agg["Avg_Util"],
-                        colorscale=[[0.0, "#81C995"], [0.5, "#FDD663"], [1.0, "#F28B82"]],
-                        colorbar=dict(title="Utilisasi (%)", thickness=12, len=0.86),
-                        pad=dict(t=0, l=0, r=0, b=0),
-                        line=dict(width=3, color="#FFFFFF"),
-                        cornerradius=10,
-                    ),
-                    texttemplate=(
-                        "<b>%{label}</b><br>"
-                        "<span style='font-size:13px;'>%{customdata[1]}</span><br><br>"
-                        "<b style='font-size:16px;'>%{value:,} trip</b> (%{customdata[3]:.1f}%)<br>"
-                        "Utilisasi: %{customdata[2]:.1f}%"
-                    ),
-                    textposition="middle center",
-                    textfont=dict(size=14, color="#111827", family="Inter, Segoe UI, sans-serif"),
-                    insidetextfont=dict(size=14, color="#111827", family="Inter, Segoe UI, sans-serif"),
-                    hovertemplate=(
-                        "<b>%{customdata[0]}</b><br>"
-                        "Kelas Beban: <b>%{customdata[1]}</b><br>"
-                        "Total Perjalanan: <b>%{value:,} trip</b> (%{customdata[3]:.1f}%)<br>"
-                        "Rata Rata Utilisasi: <b>%{customdata[2]:.1f}%</b><extra></extra>"
-                    ),
-                )
+            treemap_kwargs = dict(
+                labels=cargo_agg["Label_Display"],
+                parents=[""] * len(cargo_agg),
+                values=cargo_agg["Trips"],
+                customdata=cargo_agg[["Cargo_Category", "Kelas_Muatan_ID", "Avg_Util", "Pct"]].values,
+                pathbar=dict(visible=False),
+                tiling=dict(pad=0),
+                marker=dict(
+                    colors=cargo_agg["Avg_Util"],
+                    cmin=60.0,
+                    cmax=98.0,
+                    colorscale=[[0.0, "#81C995"], [0.5, "#FDD663"], [1.0, "#F28B82"]],
+                    colorbar=dict(title="Utilisasi (%)", thickness=12, len=0.86),
+                    pad=dict(t=0, l=0, r=0, b=0),
+                    line=dict(width=3, color="#FFFFFF"),
+                    cornerradius=10,
+                ),
+                texttemplate=(
+                    "<b>%{label}</b><br>"
+                    "<span style='font-size:13px;'>%{customdata[1]}</span><br><br>"
+                    "<b style='font-size:16px;'>%{value:,} trip</b> (%{customdata[3]:.1f}%)<br>"
+                    "Utilisasi: %{customdata[2]:.1f}%"
+                ),
+                textposition="middle center",
+                textfont=dict(size=14, color="#111827", family="Inter, Segoe UI, sans-serif"),
+                insidetextfont=dict(size=14, color="#111827", family="Inter, Segoe UI, sans-serif"),
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b><br>"
+                    "Kelas Beban: <b>%{customdata[1]}</b><br>"
+                    "Total Perjalanan: <b>%{value:,} trip</b> (%{customdata[3]:.1f}%)<br>"
+                    "Rata Rata Utilisasi: <b>%{customdata[2]:.1f}%</b><extra></extra>"
+                ),
             )
+            def _util_hex(val: float) -> str:
+                t = max(0.0, min(1.0, (float(val) - 60.0) / 38.0))
+                if t <= 0.5:
+                    u = t / 0.5
+                    c0, c1 = (0x81, 0xC9, 0x95), (0xFD, 0xD6, 0x63)
+                else:
+                    u = (t - 0.5) / 0.5
+                    c0, c1 = (0xFD, 0xD6, 0x63), (0xF2, 0x8B, 0x82)
+                r = int(round(c0[0] + (c1[0] - c0[0]) * u))
+                g = int(round(c0[1] + (c1[1] - c0[1]) * u))
+                b = int(round(c0[2] + (c1[2] - c0[2]) * u))
+                return f"#{r:02X}{g:02X}{b:02X}"
+
+            if len(cargo_agg) > 1:
+                treemap_kwargs["root"] = dict(color="rgba(255,255,255,0)")
+            else:
+                treemap_kwargs["root"] = dict(color=_util_hex(cargo_agg["Avg_Util"].iloc[0]))
+
+            fig_tree = go.Figure(go.Treemap(**treemap_kwargs))
             apply_plotly_theme(fig_tree, height=355)
             fig_tree.update_layout(
                 margin=dict(l=0, r=4, t=2, b=0),
