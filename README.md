@@ -51,6 +51,15 @@ Proyek Ujian Akhir Semester (UAS) Mata Kuliah **Kecerdasan Bisnis (Bidang Manaje
 
 ## Cara Menjalankan Proyek Secara Lokal (Reproducibility)
 
+### Struktur Utama Repository
+1. `raw/`: 3 dataset mentah CSV (`smart_logistics_enriched_dataset.csv`, `external_indonesia_route_reference.csv`, `external_cargo_commodity_reference.csv`).
+2. `etl/run_etl.py`: Pipeline ETL Medallion (`Raw -> Bronze -> Silver -> Gold -> PostgreSQL 16`) lengkap dengan validasi kualitas data, *3x Retry Exponential Backoff* (`5, 15, 45` detik), logging ganda (`logs/etl_pipeline.log`), dan notifikasi email Gmail SMTP TLS.
+3. `data/lake/`: Arsip terproses lapisan `bronze/`, `silver/staging_delivery_clean.parquet`, dan `gold/` (9 tabel Star Schema Parquet + `etl_execution_audit_log.json`).
+4. `sql/`: `init_dwh_schema.sql` (DDL 9 tabel, 8 indeks B Tree, `vw_logistics_analytical_mart`) dan `validate_dwh.sql` (kueri validasi & rekonsiliasi KPI).
+5. `dashboard/`: Aplikasi web interaktif 5 modul (`Streamlit + Plotly`) beserta aset visual.
+6. `scripts/`: Otomatisasi penjadwalan harian (`schedule_etl_cron.txt`, `register_windows_task.ps1`) serta skrip *Backup & Disaster Recovery* (`backup_and_restore_dwh.ps1`, `backup_dwh.sh`).
+7. `.env.example`: Templat variabel lingkungan kredensial SMTP & PostgreSQL (berkas `.env` lokal tidak pernah diunggah ke Git demi keamanan kredensial).
+
 ### Prasyarat
 1. Python `3.11+` (teruji pada `Python 3.13.14`)
 2. Docker Desktop (untuk layanan `PostgreSQL 16`)
@@ -60,20 +69,35 @@ Proyek Ujian Akhir Semester (UAS) Mata Kuliah **Kecerdasan Bisnis (Bidang Manaje
 # 1. Instal dependensi Python
 pip install -r requirements.txt sqlalchemy psycopg2-binary
 
-# 2. Nyalakan server Data Warehouse PostgreSQL 16 di Docker
+# 2. (Opsional) Salin templat kredensial jika ingin mengaktifkan notifikasi email SMTP
+Copy-Item .env.example .env
+
+# 3. Nyalakan server Data Warehouse PostgreSQL 16 di Docker
 docker compose up -d --wait postgres
 
-# 3. Jalankan pipeline ETL Medallion dan muat 9 tabel Star Schema ke PostgreSQL 16
+# 4. Jalankan pipeline ETL Medallion dari raw CSV ke PostgreSQL 16
 python etl/run_etl.py
 
-# 4. Jalankan kueri SQL validasi dan rekonsiliasi KPI pada PostgreSQL 16
+# 5. Jalankan kueri SQL validasi dan rekonsiliasi KPI pada PostgreSQL 16
 Get-Content sql\validate_dwh.sql | docker exec -i mif_logistics_postgres psql -U mif_admin -d mif_logistics_dwh
 
-# 5. Jalankan aplikasi web Dashboard BI (otomatis terhubung ke PostgreSQL 16)
+# 6. Jalankan aplikasi web Dashboard BI (otomatis terhubung ke PostgreSQL 16)
 python -m streamlit run dashboard/app.py --server.port 8501
 ```
 
 Buka peramban dan akses **`http://localhost:8501`**.
+
+### Penjadwalan (Scheduling) & Backup / Disaster Recovery
+```powershell
+# Daftarkan jadwal ETL harian 02:00 WIB & Backup harian 04:45 WIB (Windows Task Scheduler)
+powershell -ExecutionPolicy Bypass -File scripts\register_windows_task.ps1
+
+# Jalankan backup PostgreSQL 16 (pg_dump) + arsip Gold Parquet (RPO <= 24 jam, RTO <= 2 jam)
+powershell -ExecutionPolicy Bypass -File scripts\backup_and_restore_dwh.ps1
+
+# Pemulihan (Restore) database dari berkas dump SQL + validasi rekonsiliasi otomatis
+powershell -ExecutionPolicy Bypass -File scripts\backup_and_restore_dwh.ps1 -RestoreSqlFile backups\mif_dwh_YYYYMMDD_HHMMSS.sql
+```
 
 ### Menjalankan Seluruh Layanan dengan Docker Compose
 ```powershell

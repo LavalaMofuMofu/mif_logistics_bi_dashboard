@@ -1,0 +1,11 @@
+Asset_ID,Corridor_Code,Origin_City,Destination_City,Fastest_Route_Name,Alternative_Route_Name,Route_Category
+Truck_1,CR-JKT-BDG,Jakarta (Hub Cakung),Bandung (Hub Gedebage),Tol Jakarta-Cikampek & Tol Cipularang,Jalur Arteri Non-Tol via Puncak / Purwakarta,Intercity Express
+Truck_2,CR-JKT-CRB,Jakarta (Hub Cakung),Cirebon (Hub Plered),Tol Trans-Jawa (Tol MBZ & Tol Cipali),Jalur Pantura Arteri Karawang-Subang-Indramayu,Trans-Java Mainline
+Truck_3,CR-JKT-SMG,Jakarta (Hub Marunda),Semarang (Hub Tanjung Mas),Tol Trans-Jawa Koridor Barat-Tengah (Cipali-Batang-Semarang),Jalur Arteri Pantura Batang-Kendal,Trans-Java Mainline
+Truck_4,CR-JKT-SBY,Jakarta (Hub Tanjung Priok),Surabaya (Hub Rungkut),Tol Trans-Jawa Direct Express (Cipali-Solo-Kertosono-Surabaya),Jalur Lintas Pantai Utara Arteri Rembang-Tuban,Trans-Java Cross Island
+Truck_5,CR-BDG-YOG,Bandung (Hub Soekarno-Hatta),Yogyakarta (Hub Maguwo),Tol Cisumdawu - Cipali - Tol Solo-Yogya,Jalur Lintas Selatan via Tasikmalaya-Ciamis-Kebumen,Interprovincial Central
+Truck_6,CR-SMG-SLO,Semarang (Hub Tanjung Mas),Solo (Hub Palur),Tol Semarang-Solo (Ungaran-Salatiga-Boyolali),Jalur Arteri Raya Semarang-Solo via Ungaran,Regional Connector
+Truck_7,CR-SMG-SBY,Semarang (Hub Genuk),Surabaya (Hub Tanjung Perak),Tol Trans-Jawa Koridor Tengah-Timur (Solo-Ngawi-Mojokerto),Jalur Pantura Arteri Kudus-Pati-Rembang-Tuban,Trans-Java Mainline
+Truck_8,CR-SBY-MLG,Surabaya (Hub Rungkut),Malang (Hub Singosari),Tol Surabaya-Gempol & Tol Pandaan-Malang,Jalur Arteri Non-Tol Raya Porong-Lawang,Regional Connector
+Truck_9,CR-SBY-DPS,Surabaya (Hub Tanjung Perak),Denpasar (Hub Benoa),Tol Paspro - Probolinggo Timur - Pelabuhan Ketapang/Gilimanuk,Jalur Pantura Arteri Pasuruan-Situbondo-Banyuwangi,Inter-Island Gateway
+Truck_10,CR-JKT-LMP,Jakarta (Hub Tanjung Priok),Bandar Lampung (Hub Bakauheni-Natar),Tol Tangerang-Merak + Penyeberangan Ferry + Tol Bakauheni-Terbanggi,Jalur Lintas Sumatera Non-Tol via Jalur Arteri,Inter-Island Gateway

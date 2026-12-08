@@ -1,0 +1,5 @@
+Commodity_Code,Cargo_Category,DataCo_Department,Specific_Commodity,Load_Weight_Class,Typical_Utilization_Range,Handling_Equipment,Standard_Dwell_Time_Min,Mechanical_Risk_Level
+CMD-HEAVY-01,Material Konstruksi & Mesin Berat,Technology & Fitness,Heavy Industrial Machinery & Metal Hardware,Heavy Load,88% - 100%,Crane & Heavy Forklift,45 - 60,High
+CMD-AUTO-02,Suku Cadang Otomotif & Elektronik,Outdoors & Technology,"Automotive Parts, Batteries & Precision Tools",Medium-Heavy Load,78% - 87%,Standard Forklift,30 - 45,Medium
+CMD-FMCG-03,Barang Konsumsi / Retail FMCG,Health & Beauty & Fan Shop,"Packaged Foods, Personal Care & Household Goods",Medium Load,68% - 77%,Palletized Forklift / Hand Pallet,20 - 30,Low
+CMD-APPRL-04,"Tekstil, Garmen & Paket Ekspedisi",Apparel & Footwear,"Clothing, Men & Women Footwear, Parcel Boxes",Light-Volumetric Load,60% - 67%,Manual Trolley / Hand Carry,10 - 20,Minimal

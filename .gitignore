@@ -5,8 +5,12 @@ package-lock.json
 generate_ppt.js
 *.pptx
 
-# Large raw backups & internal notes
-raw/
+# Large raw backups & internal notes (track only the 3 clean pipeline raw CSV datasets)
+raw/*
+!raw/smart_logistics_enriched_dataset.csv
+!raw/external_indonesia_route_reference.csv
+!raw/external_cargo_commodity_reference.csv
+backups/
 docs/
 documentation/
 metadata/
@@ -15,8 +19,8 @@ MEMORI_UAS_MIF_LOGISTICS.md
 
 # Local secrets & environment variables (never commit real SMTP credentials)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Python caches & virtual envs
 __pycache__/

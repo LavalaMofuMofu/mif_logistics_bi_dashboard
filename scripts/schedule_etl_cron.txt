@@ -1,0 +1,21 @@
+# ==============================================================================
+# PT. MIF Logistics — Daily ETL & Disaster Recovery Cron Schedule (WIB / UTC+7)
+# Aligned with BAB II Subbab 2.8 (Visual Timeline Penjadwalan Pipeline ETL)
+# ==============================================================================
+# Usage on Linux / Docker host:
+#   crontab scripts/schedule_etl_cron.txt
+#
+# Environment:
+TZ=Asia/Jakarta
+PROJECT_DIR=/opt/mif_logistics_bi_dashboard
+PYTHON_BIN=/usr/bin/python3
+
+# 1. Daily 02:00 WIB: Full Medallion ETL (Raw CSV -> Bronze -> Silver -> Gold -> PostgreSQL 16)
+#    Includes 3x Retry Exponential Backoff (5s, 15s, 45s) & Gmail SMTP alerting
+0 2 * * * cd $PROJECT_DIR && $PYTHON_BIN etl/run_etl.py --notify-success >> $PROJECT_DIR/logs/cron_etl.log 2>&1
+
+# 2. Daily 04:45 WIB: Automated PostgreSQL 16 Logical Backup (pg_dump) + Gold Parquet Snapshot
+45 4 * * * cd $PROJECT_DIR && bash scripts/backup_dwh.sh >> $PROJECT_DIR/logs/cron_backup.log 2>&1
+
+# 3. Weekly Monday 06:00 WIB: Staging Retention Cleanup (remove backup files older than 30 days)
+0 6 * * 1 find $PROJECT_DIR/backups -type f -mtime +30 -delete >> $PROJECT_DIR/logs/cron_cleanup.log 2>&1
